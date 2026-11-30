@@ -71,9 +71,10 @@ wartości) — zgodność 1:1.
 
 ## Otwarte pytania do ustalenia przed kodowaniem
 
-1. **Doradztwo czy sterowanie?** Plugin tylko pokazuje wskazówkę
-   („zwolnij do marszu"), czy sam wysyła komendę zmiany tempa?
-   (Wstępne założenie: doradztwo; sterowanie = osobna decyzja.)
+1. ~~Czy plugin tylko doradza, czy też sam zmienia tempo komendą?~~
+   **ROZSTRZYGNIĘTE 2026-12-01: wyłącznie doradztwo.** Zasady
+   Arkadii wymagają pełnej świadomości każdej komendy — auto-steer
+   jest wykluczony (szczegóły: 06-ZGODNOSC-REGULAMIN.md).
 2. **Forma UI**: osobne okno / widżet stopki / pasek statusu?
 3. **Klasy tempa gry**: jakie komendy i jakie nazwy tempa istnieją
    (spacer, marsz, bieg, szybki bieg…) — do weryfikacji z logów.

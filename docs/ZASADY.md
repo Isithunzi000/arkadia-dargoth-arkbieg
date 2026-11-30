@@ -22,6 +22,13 @@ musi dać się je upublicznić jednym kliknięciem bez żadnych zmian.
 - Strażnik: `scripts/check-anon.mjs` uruchamiany w CI na każdym
   pushu. Lista denylisty w skrypcie jest jedynym jej źródłem prawdy.
 
+## Zgodność z regulaminem Arkadii
+
+- Plugin jest wyłącznie doradczy — nigdy nie wysyła komend w
+  zastępstwie gracza (pełna treść: docs/06-ZGODNOSC-REGULAMIN.md).
+  Każde odejście od tej zasady wymaga jawnej decyzji właściciela
+  po weryfikacji regulaminu.
+
 ## Praca nad kodem (do uzupełnienia przy starcie implementacji)
 
 - Test na nowe zachowanie najpierw, sprawdzany lokalnie, że pada na
