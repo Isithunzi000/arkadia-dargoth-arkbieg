@@ -1,0 +1,101 @@
+# Źródła danych pluginu (GMCP + API klienta)
+
+> Stan wiedzy: 2026-12-01. Potwierdzone w `Specyfikacja GMCP Arkadii.md`
+> (transkrypcja wątku forum https://arkadia.rpg.pl/forum/viewtopic.php?t=740)
+> oraz w typach API klienta z repo `arkadia-dargoth-arkmail`
+> (`types/plugin-api.d.ts`, 6954 linie — aktualna kopia typów).
+
+## Kluczowy wniosek: zmęczenie NIE trzeba parsować z tekstu
+
+GMCP `Char.State` zawiera pole `fatigue: number` (0–8) i jest
+**wysyłany automatycznie przy każdej zmianie stanu**, z minimalnym
+opóźnieniem (potwierdzone specyfikacją serwerową). W Dargothcie
+dostępny jako zdarzenie:
+
+```ts
+api.events.on("gmcp.char.state", (state: GmcpCharState) => {
+  // state.fatigue — aktualny poziom zmęczenia 0–8
+});
+```
+
+`GmcpCharState` (typy klienta, weryfikowane w repo arkmail):
+
+```ts
+export interface GmcpCharState {
+    hp?: number;          // 0–6, kondycja
+    mana?: number;        // 0–8
+    fatigue?: number;     // 0–8, ZMĘCZENIE
+    improve?: number;     // 0–14, postępy
+    form?: number;        // 0–6, forma
+    intox?: number;       // 0–9
+    headache?: number;    // 0–5
+    stuffed?: number;     // 0–2, głód
+    soaked?: number;      // 0–2, pragnienie
+    encumbrance?: number; // 0–5, obciążenie
+    panic?: number;       // 0–4
+    state?: string;
+}
+```
+
+Bonus: mimo deklaracji „zero modelowania kontekstu" plugin DARMO
+dostaje przez GMCP `encumbrance`, `stuffed` (głód) i `form` — nie
+musimy z nich korzystać, ale mogą posłużyć później do wyjaśniania
+obserwacji (diagistyka, nie wejście do pętli).
+
+## Zmiana lokacji (tempo ruchu)
+
+Zdarzenie `mapMove` — typ `void`, odpalane przy każdym ruchu postaci
+(po stronie mapy klienta). Do pomiaru delt czasu między lokacjami:
+
+```ts
+api.events.on("mapMove", () => { /* Date.now() — delta od poprzedniego */ });
+```
+
+Potwierdzone w typach (`ClientEvents` → `"mapMove": void`).
+
+Dodatkowo `gmcp.room.info` daje `map` (współrzędne) i `exits`,
+`gmcp.room.time` daje `season` (0–3) i `daylight` — dostępne, ale
+zgodnie z decyzją koncepcyjną NIE używane w pętli sterowania.
+
+## Co GMCP Arkadii ogólnie oferuje (moduły: Core, Char, Room, Objects, Gmcp_msgs, Mail)
+
+- `Core.Ping` — ping dwustronny.
+- `Char.Info` — dane postaci (imię, id, rasa, gildie), przy logowaniu.
+- `Char.State` — stan postaci, przy zmianie (patrz wyżej).
+- `Char.Colors` / `Char.Options` / `Char.Options.Info` — ustawienia.
+- `Room.Info` — wyjścia + współrzędne mapy, przy zerknij/spojrz/wejściu.
+- `Room.Time` — dzień/noc + pora roku, przy zmianie pory dnia.
+- `Objects.Nums` / `Objects.Data` — istoty żywe na lokacji.
+- `Gmcp_msgs` — tekst gry kanałowany przez GMCP z typami
+  (`room.short`, `prompt`, `combat.*`, `system` itd.). Klient www
+  wyświetla WYŁĄCZNIE tekst z gmcp_msgs; surowy telnet jest porzucany.
+  Opcja `base64_gmcp_msgs` — klient Dargoth wysyła
+  `Core.Options.Set ["base64_gmcp_msgs"]`.
+
+## Znaczenie dla ArkBiegu — minimalny zestaw wejść
+
+| Potrzeba | Źródło | Pewność |
+|---|---|---|
+| Poziom zmęczenia (0–8) | `gmcp.char.state` → `fatigue` | wysoka, specyfikacja + typy |
+| Moment wejścia na lokację | `mapMove` + `Date.now()` | wysoka, typy |
+| Aktualne tempo nazwane przez grę | parsowanie `gmcp_msg.room.short` / komunikatów ruchu | do weryfikacji z logów |
+| Prognoza wyczerpania | ekstrapolacja trendu `fatigue` | wnioskowanie lokalne |
+
+## Ryzyka / niewiadome
+
+1. **Granulacja `fatigue` (0–8) vs 10 tekstowych poziomów** — mapowanie
+   poziomów tekstowych na wartości GMCP do ustalenia z logów.
+2. **`mapMove` a faktyczne wejście na lokację** — czy zdarzenie odpala
+   się też przy przemieszczeniach nie-ruchowych (teleport, wpadnięcie
+   do dziury) — do sprawdzenia w testach; dla tempomatu akceptowalne.
+3. **Czy `Char.State` przychodzi też gdy się NIE zmienia** — specyfikacja
+   mówi „przy zmianie stanu", więc brak zdarzenia ≠ brak zmiany; plugin
+   musi rozróżniać „stan stabilny" od „brak świeżych danych"
+   (np. timeout).
+
+## Pełny dokument GMCP w projekcie
+
+`Specyfikacja GMCP Arkadii.md` w plikach projektu (upload) — źródło
+prawdy przy rozbieżnościach. Także:
+http://www.gammon.com.au/gmcp (spec ogólna),
+`Achaea_GMCP_Spec_20140311.pdf` w plikach projektu.
