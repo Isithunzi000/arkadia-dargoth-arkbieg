@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 const DENY = [
   // imiona postaci z analizowanych logow (litery bez diakrytykow,
   // case-insensitive; wymagane granice slowa, zeby nie lapac podciagow)
-  /\b([usunieto-dane-wrazliwe]|[usunieto-dane-wrazliwe]|[usunieto-dane-wrazliwe]|[usunieto-dane-wrazliwe]|[usunieto-dane-wrazliwe])\b/i,
+  /\b([usunieto-dane-wrazliwe]|[usunieto-dane-wrazliwe]|[usunieto-dane-wrazliwe]|[usunieto-dane-wrazliwe]|[usunieto-dane-wrazliwe]|[usunieto-dane-wrazliwe])\b/i,
   // sekrety
   /github_pat_[A-Za-z0-9]{20,}/,
   /\bgh[pousr]_[A-Za-z0-9]{20,}/,

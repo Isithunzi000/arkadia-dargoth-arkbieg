@@ -1,0 +1,80 @@
+# Regeneracja zmęczenia — analiza (2026-12-01)
+
+Pytanie użytkownika: czy siedzenie (na ziemi — pled/płaszcz, lub na
+czymś — stołek, beczka) regeneruje zmęczenie szybciej niż stanie?
+
+## Co udało się ustalić z logów (576 sesji)
+
+### Regeneracja stojąc — twardy punkt odniesienia
+
+Pary kolejnych zmian poziomu zmęczenia w spoczynku (tysiące próbek,
+wszystkie poziomy 1–9): **mediana ~10 s na poziom**, równomiernie na
+całej skali. To punkt odniesienia dla wszystkich porównań.
+
+Typowy epizod po sprincie: strome zejście ~10 s/poziom z oscylacją na
+progu (krótkie pary w górę–w dół, np. 6→7→6 w ~8 s). Oscylacja progu
+jest normą, nie błędem pomiaru.
+
+### Siedzenie na meblach (karczma: stoły, ławy, krzesła)
+
+65 epizodów odpoczynku z siedzeniem na meblach: **nie widać
+przyspieszenia** (rozkłady czasów jak przy staniu, n małe).
+Uwaga metodologiczna: gracz siada w karczmie zwykle JUŻ wypoczęty,
+więc dane częściowo cenzurowane — brak zmian poziomu = brak pary
+pomiarowej.
+
+### Siedzenie na ziemi (pled/płaszcz)
+
+**Za mało danych, żeby potwierdzić lub obalić.** Tylko 4 epizody
+odpoczynku z siedzeniem na ziemi podczas zmian poziomu zmęczenia
+(próbki pojedyncze). Ten gracz prawie nie używa pledu w trakcie
+regeneracji — to nie jest jego zwyczaj, więc logi tego nie rejestrują.
+
+## Weryfikacja bezpośrednia w grze (gotowa ścieżka)
+
+Gra ma komendę diagnostyczną — potwierdzone w logach (8 użyć):
+
+```
+opcje modyfikatory wlacz    (raz, na stałe)
+regeneracja
+Tempo regeneracji:
+    kondycji - ...
+    zmeczenia - w normie            ( -glod, -pragnienie )
+    sil mentalnych - ...
+```
+
+Modyfikatory wypisują się w nawiasach przy włączonej opcji
+(potwierdzone: `+glod`, `+upicie`, `-upenie`). **Test użytkownika:**
+wpisać `regeneracja` stojąc, potem `usiadz` (na pledzie/płaszczu) i
+znów `regeneracja` — jeśli pozycja ma znaczenie, pojawi się wpis typu
+`+siedzenie` / zmiana poziomu tempa. To jednoznaczna odpowiedź w 30
+sekund, bezpośrednio z silnika gry.
+
+Wiki Arkadii (artykuły „Zmęczenie" i „Regeneracja") potwierdza, że
+tempo regeneracji modyfikują zioła, ubrania, jedzenie i picie — ale
+nie wymienia pozycji wprost. Wniosek: mechanika modyfikatorów istnieje
+na pewno; wpływ siedzenia — **niepotwierdzony, do sprawdzenia komendą**.
+
+## Implikacje dla ArkBiegu (filozofia termostatu bez zmian)
+
+- Nawet jeśli siedzenie daje bonus, **plugin nie musi go modelować** —
+  pętla empiryczna zmierzy bieżący spadek poziomu i go wykorzysta.
+  Siedzący gracz po prostu zobaczy szybszy „czas do pełnego
+  wypoczęcia".
+- Opcjonalnie (później, po potwierdzeniu): wykrywanie komunikatów
+  `siadasz/wstajesz` i `Rozkladasz na ziemi` jako kontekstu UI
+  („regeneracja: siedząc") — dane z logów: komunikaty mają stałe
+  wzorce (`siadasz na X`, `wstajesz z X / od X`, `Rozkladasz na ziemi
+  X`).
+- Komenda `regeneracja` to ciekawy KANAŁ DIAGNOSTYCZNY: jej output
+  pokazuje modyfikatory prosto z silnika — plugin mógby ją odpytywać
+  (np. na żądanie z aliasu) i pokazywać modyfikatory bez modelowania.
+  Decyzja na później.
+
+## Wynik analizy — uczciwe podsumowanie
+
+| Hipoteza | Stan |
+|---|---|
+| Regeneracja stojąc ~10 s/poziom | potwierdzone mocno (tysiące próbek) |
+| Meble nie przyspieszają wyraźnie | brak dowodu przyspieszenia (słaba moc testu) |
+| Ziemia/pled przyspiesza | **brak danych — wymaga testu komendą `regeneracja`** |
