@@ -105,10 +105,23 @@ Duża wariancja (mediana ≪ średnia) — potwierdza podejście empiryczne:
    opcjonalnie etykieta tempa z komunikatu ruchu.
 2. Trend = kierunek ostatnich zmian poziomu w oknie czasowym
    (uśredniony, odporny na oscylacje progowe).
-3. Sterowanie: (a) jeśli plugin prowadzi ruch — modulacja kadencji
-   komend (0.5 s → 3.5 s); (b) jeśli tylko doradza — komunikat
+3. Sterowanie (decyzja docs/06: wyłącznie doradcze): komunikat
    „zwolnij/przyspiesz" + licznik lokacji do poziomu 9 przy
-   bieżącym trendzie.
+   bieżącym trendzie; plugin nigdy nie wysyła komend.
 4. Prognoza: przy narastaniu poziomu co ~3 s (szybki bieg) od poziomu
    6 do stoppera zostaje ~9 s ≈ kilkanaście lokacji — prognoza jest
    realistyczna i krótka, dobrze pasuje do UI „za X lokacji".
+
+## Zmęczenie bez zmiany lokacji (uzupełnienie 2026-12-01)
+
+- 95× `Czujesz sie bardziej zmeczony.` w 7 sesjach — jawny przyrost w
+  środku lokacji: walka, wspinaczka, jedzenie, mówienie (konteksty
+  zweryfikowane w surowych logach).
+- 1109× `Ruszasz <tempo> na <kierunek>, lecz geste krzaki zatrzymuja
+  cie.` — nieudane próby ruchu, jedna sesja (Las Loren); tekstowy
+  koszt tych prób niepotwierdzony, ale GMCP widzi każdą zmianę.
+- Korekta wcześniejszej analizy: 10191/21199 wzrostów poziomu nie miało
+  dopasowanego komunikatu udanej zmiany lokacji — dominują ruchy z
+  komunikatami spoza listy fraz ekstraktora (fałszywe „braki ruchu"),
+  dlatego jedyną wiarygodną miarą zmęczenia jest strumień GMCP, a nie
+  tekst.

@@ -14,7 +14,7 @@ dostępny jako zdarzenie:
 
 ```ts
 api.events.on("gmcp.char.state", (state: GmcpCharState) => {
-  // state.fatigue — aktualny poziom zmęczenia 0–8
+  // state.fatigue — aktualny poziom zmęczenia 0–9
 });
 ```
 
@@ -24,7 +24,7 @@ api.events.on("gmcp.char.state", (state: GmcpCharState) => {
 export interface GmcpCharState {
     hp?: number;          // 0–6, kondycja
     mana?: number;        // 0–8
-    fatigue?: number;     // 0–8, ZMĘCZENIE
+    fatigue?: number;     // 0–9, ZMĘCZENIE
     improve?: number;     // 0–14, postępy
     form?: number;        // 0–6, forma
     intox?: number;       // 0–9
@@ -57,6 +57,30 @@ Dodatkowo `gmcp.room.info` daje `map` (współrzędne) i `exits`,
 `gmcp.room.time` daje `season` (0–3) i `daylight` — dostępne, ale
 zgodnie z decyzją koncepcyjną NIE używane w pętli sterowania.
 
+## Zmęczenie rośnie też BEZ zmiany lokacji (potwierdzone logami, 2026-12-01)
+
+Analiza 576 sesji (ruch.tsv + surowe logi):
+
+- 95× komunikat `Czujesz sie bardziej zmeczony.` — jawny przyrost
+  poziomu w środku lokacji, bez wejścia na nową. Konteksty (surowe
+  logi): **walka** (rundy bojowe, zasłanianie, wspieranie),
+  **wspinaczka** (`Zaczynasz wspinac sie na gore.`),
+  **jedzenie** (`Zjadasz ...`), **mówienie** (`Mowisz: ...`).
+  To komunikat o przejściu na wyższy poziom — drukuje się niezależnie
+  od przyczyny.
+- 1109× `Ruszasz <tempo> na <kierunek>, lecz geste krzaki zatrzymuja
+  cie.` — nieudane próby ruchu (samej sesji, Las Loren), wszystkie bez
+  zmiany lokacji. W tej sesji zero komunikatów `Czujesz sie bardziej
+  zmeczony` — tekstowo koszt nieudanej próby nie jest potwierdzony, ale
+  GMCP `Char.State` widzi każdą zmianę niezależnie od tego, czy gra ją
+  opisała tekstem.
+- Wniosek architektoniczny: **pętla pomiarowa napędzana wyłącznie
+  zdarzeniami `gmcp.char.state`** (każda zmiana = tick pomiaru; każdy
+  tick resetuje/uzupełnia trend). `mapMove` służy wyłącznie do pomiaru
+  tempa kroku (delta czasu między lokacjami). Predykcja NIE może
+  zakładać stałego kosztu „na lokację" — koszt jest obserwowany
+  empirycznie z samego strumienia zmęczenia.
+
 ## Co GMCP Arkadii ogólnie oferuje (moduły: Core, Char, Room, Objects, Gmcp_msgs, Mail)
 
 - `Core.Ping` — ping dwustronny.
@@ -76,7 +100,7 @@ zgodnie z decyzją koncepcyjną NIE używane w pętli sterowania.
 
 | Potrzeba | Źródło | Pewność |
 |---|---|---|
-| Poziom zmęczenia (0–8) | `gmcp.char.state` → `fatigue` | wysoka, specyfikacja + typy |
+| Poziom zmęczenia (0–9) | `gmcp.char.state` → `fatigue` | wysoka, specyfikacja + typy |
 | Moment wejścia na lokację | `mapMove` + `Date.now()` | wysoka, typy |
 | Aktualne tempo nazwane przez grę | parsowanie `gmcp_msg.room.short` / komunikatów ruchu | do weryfikacji z logów |
 | Prognoza wyczerpania | ekstrapolacja trendu `fatigue` | wnioskowanie lokalne |
