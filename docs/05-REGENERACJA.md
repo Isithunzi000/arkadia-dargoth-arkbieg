@@ -80,9 +80,9 @@ Dane operacyjne:
   `Gdzie chcesz usiasc? ...` (listuje dostępne), bindy wskazują.
 - Regeneracja stojąc ~10 s/poziom (z logów); siedząc — przyspieszone,
   rząd wielkości do zmierzenia empirycznie przez plugin (filozofia
-  termostatu: pętla sama zmierzy bieżący spadek).
+  tempomatu: pętla sama zmierzy bieżący spadek).
 
-## Implikacje dla ArkBiegu (filozofia termostatu bez zmian)
+## Implikacje dla ArkBiegu (filozofia tempomatu bez zmian)
 
 - Nawet jeśli siedzenie daje bonus, **plugin nie musi go modelować** —
   pętla empiryczna zmierzy bieżący spadek poziomu i go wykorzysta.

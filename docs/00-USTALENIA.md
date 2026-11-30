@@ -23,7 +23,7 @@ wyłącznie na:
 
 Na tej podstawie wnioskuje: *zwolnij / utrzymaj / można przyspieszyć*
 i prognozuje *za ile lokacji (czasu) przy obecnym tempie nastąpi pełne
-wyczerpanie*. Termostat, nie kalkulator — zmiana terenu czy pory roku
+wyczerpanie*. Tempomat, nie kalkulator — zmiana terenu czy pory roku
 pod spodem natychmiast widać w delcie zmęczenia.
 
 ## Poziomy stanów (komunikaty tekstowe gry, potwierdzone przez grę 2026-12-01)
