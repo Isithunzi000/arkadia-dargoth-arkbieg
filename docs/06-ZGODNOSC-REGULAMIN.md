@@ -13,7 +13,7 @@
 > 'idz'), ale mogą być one używane tylko pod kontrolą i przy pełnej
 > świadomości gracza."
 
-## Konsekwencje dla ArkBiegu (decyzje nadrzędne)
+## Konsekwencje dla ArkBieg (decyzje nadrzędne)
 
 1. **AUTO-STEER WYKLUCZONY.** Plugin NIGDY nie wysyła komend ruchu
    ani żadnych innych komend w zastępstwie gracza. Żadnego
@@ -21,9 +21,10 @@
    komend, żadnego „auto-zwolnij". Otwarte pytanie z 00-USTALENIA.md
    rozstrzygnięte: **wyłącznie tryb doradczy**.
 2. **Wskazówki = informacja, nie akcja.** Plugin pokazuje: aktualny
-   trend zmęczenia, rekomendowane tempo („zwolnij do marszu"),
-   prognozę („przy tym tempie stopper za ~X lokacji / ~Y sekund").
-   Decyzję i każdą komendę wydaje gracz świadomie.
+   trend zmęczenia i prognozę („przy tym tempie stopper za ~X lokacji
+   / ~Y sekund"). Rekomendacje kierunkowe („zwolnij do marszu")
+   wycofane z UI decyzją 2026-12-01 — gracz widzi liczby i sam
+   decyduje. Decyzję i każdą komendę wydaje gracz świadomie.
 3. **Bindi jednej świadomej komendy dopuszczalne** — jak w każdym
    kliencie (klawisz → jedna komenda, gracz wciska świadomie).
    Precedens: opis pluginu truwer („wszystkie komendy wysyłane
@@ -37,5 +38,5 @@
 ## Granice projektowe w jednym zdaniu
 
 ArkBieg jest wyłącznie **dashboardem decyzyjnym**: czyta sygnały,
-liczy trendy, pokazuje rekomendacje — a gracz pozostaje jedynym
+liczy trendy, pokazuje prognozy — a gracz pozostaje jedynym
 autorem każdej komendy.

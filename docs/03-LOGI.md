@@ -1,4 +1,4 @@
-# Analiza logów sesji — empiryczne podstawy ArkBiegu
+# Analiza logów sesji — empiryczne podstawy ArkBieg
 
 > Źródło: `logi_2026-08-26.7z` (576 sesji, 1.1 GB HTML, znaczniki czasu
 > milisekundowe na linię). Ekstrakcja: 697 417 linii ruchu/stanu,
@@ -62,10 +62,11 @@ Warianty terenowe w komunikacie: `... przez wode`, `... przez most`,
 `... pod gorke, wspinajac sie` — gra sama mówi, kiedy teren zmienia
 prędkość.
 
-Wniosek projektowy: wskazówka „zwolnij" ma sens operacyjny dopiero
-gdy to plugin wysyła komendy ruchu (wtedy kontroluje kadencję).
-Dla ręcznego gracza „zwolnij" = „klikaj rzadziej" — też użyteczne,
-ale to decyzja produktowa (patrz pytania w 00-USTALENIA.md).
+Wniosek projektowy (2026-12-01, korekta): wskazówki „zwolnij" NIE ma
+w UI — gracz widzi trend i prognozę, decyzję podejmuje sam. Wcześniejsza
+wersja dokumentu rozważała wskazówkę „klikaj rzadziej" jako opcję
+produktową — decyzja użytkownika: rekomendacje kierunkowe wycofane
+z chipa, karty szczegółów i widżetu (docs/07, aktualizacja 5).
 
 ## Empiryczna dynamika zmęczenia (fragment sesji 1768519026175)
 
@@ -99,15 +100,16 @@ Plugin musi uśredniać trend, nie reagować na pojedyncze skoki.
 Duża wariancja (mediana ≪ średnia) — potwierdza podejście empiryczne:
 żadna stała nie wystarczy, trzeba mierzyć bieżący trend u gracza.
 
-## Implikacje dla pętli sterowania ArkBiegu
+## Implikacje dla pętli sterowania ArkBieg
 
 1. Wejścia: `gmcp.char.state.fatigue` (0–9) + `mapMove`/timestamps +
    opcjonalnie etykieta tempa z komunikatu ruchu.
 2. Trend = kierunek ostatnich zmian poziomu w oknie czasowym
    (uśredniony, odporny na oscylacje progowe).
-3. Sterowanie (decyzja docs/06: wyłącznie doradcze): komunikat
-   „zwolnij/przyspiesz" + licznik lokacji do poziomu 9 przy
-   bieżącym trendzie; plugin nigdy nie wysyła komend.
+3. Sterowanie (decyzja docs/06: wyłącznie doradcze): plugin pokazuje
+   trend i licznik czasu (a gdy gracz się rusza — też lokacji) do
+   poziomu 9 przy bieżącym tempie; rekomendacje typu „zwolnij"
+   wycofane z UI 2026-12-01; plugin nigdy nie wysyła komend.
 4. Prognoza: przy narastaniu poziomu co ~3 s (szybki bieg) od poziomu
    6 do stoppera zostaje ~9 s ≈ kilkanaście lokacji — prognoza jest
    realistyczna i krótka, dobrze pasuje do UI „za X lokacji".

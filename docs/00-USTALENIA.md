@@ -21,9 +21,10 @@ wyłącznie na:
 1. **czas i fakt zmiany lokacji** (prędkość poruszania się),
 2. **poziom zmęczenia i jego trend w czasie** (rośnie / stoi / maleje).
 
-Na tej podstawie wnioskuje: *zwolnij / utrzymaj / można przyspieszyć*
-i prognozuje *za ile lokacji (czasu) przy obecnym tempie nastąpi pełne
-wyczerpanie*. Tempomat, nie kalkulator — zmiana terenu czy pory roku
+Na tej podstawie prognozuje *za ile lokacji (czasu) przy obecnym tempie
+nastąpi pełne wyczerpanie* i pokazuje trend. Rekomendacje kierunkowe
+(„zwolnij" itp.) wycofane z UI decyzją 2026-12-01 — gracz widzi liczby
+i sam decyduje. Tempomat, nie kalkulator — zmiana terenu czy pory roku
 pod spodem natychmiast widać w delcie zmęczenia.
 
 ## Poziomy stanów (komunikaty tekstowe gry, potwierdzone przez grę 2026-12-01)

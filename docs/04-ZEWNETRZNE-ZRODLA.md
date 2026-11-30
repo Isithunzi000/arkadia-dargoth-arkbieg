@@ -53,12 +53,12 @@ reaktywnie zerować prognozę (realizacja stoppera).
 - `skrypty/ui/footer_main_modes.lua`: tabela kolorów
   `footer_bar.fatigue.background[0..9]` — 10 komórek, progi kolorów:
   0–3 zielony, 4–6 żółty, 7–9 czerwony. Gotowa skala wizualna do
-  przejęcia do ArkBiegu (spójna z ekosystemem).
+  przejęcia do ArkBieg (spójna z ekosystemem).
 - `skrypty/character/character_gmcp_updater.lua`: obsługa
   `gmcp.char.state` przez merge pól do `scripts.character.state`.
 - „Tryby chodzenia" w skryptach (`amap.walk_mode`) to tryby
   skradania (przemykanie), NIE tempa biegu — bez znaczenia dla
-  ArkBiegu.
+  ArkBieg.
 - Skrypty nie mają systemu tempa/prognozy zmęczenia przy ruchu —
   ArkBieg nie duplikuje istniejącej funkcjonalności ekosystemu.
 

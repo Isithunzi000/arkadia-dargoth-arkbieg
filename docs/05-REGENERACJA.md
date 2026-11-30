@@ -82,7 +82,7 @@ Dane operacyjne:
   rząd wielkości do zmierzenia empirycznie przez plugin (filozofia
   tempomatu: pętla sama zmierzy bieżący spadek).
 
-## Implikacje dla ArkBiegu (filozofia tempomatu bez zmian)
+## Implikacje dla ArkBieg (filozofia tempomatu bez zmian)
 
 - Nawet jeśli siedzenie daje bonus, **plugin nie musi go modelować** —
   pętla empiryczna zmierzy bieżący spadek poziomu i go wykorzysta.

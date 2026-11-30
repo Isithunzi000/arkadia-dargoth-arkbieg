@@ -4,7 +4,7 @@ Przeanalizowane: `arkadia-dargoth-plugins` (monorepo wielu pluginów),
 `arkadia-dargoth-arkmail` (pojedynczy plugin TS — NAJBLIŻSZY WZORCZNIK),
 `arkadia-dargoth-arkszept` (plugin czysto JS, e2e Playwright).
 
-## ArkMail jako wzorzec struktury dla ArkBiegu
+## ArkMail jako wzorzec struktury dla ArkBieg
 
 ```
 arkadia-dargoth-arkmail/
@@ -57,7 +57,7 @@ arkadia-dargoth-arkmail/
 | Build | esbuild via scripts/build.js z zipów releases | bundle.mjs + build.js | build_zip.py |
 | Wydania | zipy w releases/ | zip w releases/ | dist/arkszept.zip |
 
-## Wniosek dla ArkBiegu
+## Wniosek dla ArkBieg
 
 ArkBieg = nowy, pojedynczy plugin TS → **wzorzec arkmail 1:1**:
 package.json + tsconfig.test.json + types/plugin-api.d.ts +

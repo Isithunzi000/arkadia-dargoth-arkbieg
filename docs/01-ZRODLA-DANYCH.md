@@ -117,7 +117,7 @@ Analiza 576 sesji (ruch.tsv + surowe logi):
   Opcja `base64_gmcp_msgs` — klient Dargoth wysyła
   `Core.Options.Set ["base64_gmcp_msgs"]`.
 
-## Znaczenie dla ArkBiegu — minimalny zestaw wejść
+## Znaczenie dla ArkBieg — minimalny zestaw wejść
 
 | Potrzeba | Źródło | Pewność |
 |---|---|---|
