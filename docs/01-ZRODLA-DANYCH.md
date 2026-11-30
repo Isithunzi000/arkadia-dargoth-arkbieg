@@ -86,10 +86,21 @@ Analiza 576 sesji (ruch.tsv + surowe logi):
   predykcja ruchowa jako główna („za ~12 lok: ..."), czas wyprowadzany
   z niej (lokacje × tempo). Spadek poziomu → licznik regeneracji
   czasowy, ruch bez znaczenia. Przełączanie trybu z histerezą (stan
-  ruchu z okna kilkunastu sekund od ostatniego `mapMove`), inaczej
+  ruchu z okna od ostatniego `mapMove`), inaczej
   chip skacze między trybami przy chwilowym postoju. W trybie
   stacjonarnym ticki są impulsowe (rundy walki) — wygładzanie w oknie
-  czasowym, parametr do kalibracji LIVE.
+  czasowym.
+- **Parametry wyznaczone empirycznie z logów (2026-12-01, docs/03):**
+  - *Okno histerezy ruchu:* **domyślnie 20 s** (dozwolone 5–60 s,
+    krok 5 s). Proxy `mapMove`: mediana odstępu między udanymi
+    wejściami na lokację 4,7 s; pasożytnicze przełączenia
+    koncentrują się w paśmie 15–20 s (1767 zdarzeń na 26 tys.
+    przejść); powyżej 20 s przerwy są już semantycznie postojami.
+  - *Okno wygładzania trendu (tryb stacjonarny):* **domyślnie 45 s**
+    (dozwolone 15–120 s, krok 5 s). Mediana interwału między tickami
+    przyrostu w bezruchu 25,9 s (p25 19,1 s / p75 39,0 s); okno 45 s
+    pokrywa ~1,7 interwału, czyli 1–2 przejścia poziomu. próbka
+    ograniczona (88 interwałów, 95 zdarzeń, 7 sesji).
 
 ## Co GMCP Arkadii ogólnie oferuje (moduły: Core, Char, Room, Objects, Gmcp_msgs, Mail)
 
