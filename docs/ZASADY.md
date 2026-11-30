@@ -20,7 +20,9 @@ musi dać się je upublicznić jednym kliknięciem bez żadnych zmian.
   jest dopuszczalny — to publiczna etykieta katalogu pluginów,
   obecna we wszystkich pluginach projektu.
 - Strażnik: `scripts/check-anon.mjs` uruchamiany w CI na każdym
-  pushu. Lista denylisty w skrypcie jest jedynym jej źródłem prawdy.
+  pushu. Imiona postaci blokowane są przez solone skróty SHA-256 —
+  sam skrypt nie zawiera danych wrażliwych, więc jest skanowany razem
+  z resztą repo i stanowi jedyny źródło prawdy listy.
 
 ## Zgodność z regulaminem Arkadii
 
