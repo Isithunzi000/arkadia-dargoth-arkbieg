@@ -102,6 +102,24 @@ Analiza 576 sesji (ruch.tsv + surowe logi):
     pokrywa ~1,7 interwału, czyli 1–2 przejścia poziomu. próbka
     ograniczona (88 interwałów, 95 zdarzeń, 7 sesji).
 
+## Kodowanie: gra i serwer = ASCII (decyzja 2026-12-01)
+
+Serwer Arkadii nie wysyła ani nie przyjmuje nic poza zwykłym ASCII.
+Konsekwencje dla pluginu:
+
+- Wszystkie parsowane teksty gry (komunikaty ruchu, opisy poziomów,
+  blokady) przychodzą bez diakrytyk — plugin dopasowuje wzorce ASCII.
+- Plugin mapuje teksty ASCII gry na wyświetlane warianty z pełną
+  polską pisownią (skala w docs/03-LOGI.md i docs/07-UI.md).
+- Komendy wysyłane do gry wyłącznie ASCII (ArkBieg ich nie wysyła —
+  tryb doradczy, docs/06 — ale aliasy/plugin komunikują się z klientem
+  po stronie UI, gdzie diakrytyki są dozwolone).
+- Wyświetlanie w oknach klienta: pełna polska pisownia z diakrytykami.
+
+Zachowanie klienta Dargoth w tej materii: niezweryfikowane w źródłach
+— przy pierwszej pracy z tekstami UI sprawdzić, czy komponenty stopki
+i widżetów przechodzą UTF-8 bez zniekształceń.
+
 ## Co GMCP Arkadii ogólnie oferuje (moduły: Core, Char, Room, Objects, Gmcp_msgs, Mail)
 
 - `Core.Ping` — ping dwustronny.
