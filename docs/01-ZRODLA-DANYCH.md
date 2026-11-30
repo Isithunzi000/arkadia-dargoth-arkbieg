@@ -116,9 +116,24 @@ Konsekwencje dla pluginu:
   po stronie UI, gdzie diakrytyki są dozwolone).
 - Wyświetlanie w oknach klienta: pełna polska pisownia z diakrytykami.
 
-Zachowanie klienta Dargoth w tej materii: niezweryfikowane w źródłach
-— przy pierwszej pracy z tekstami UI sprawdzić, czy komponenty stopki
-i widżetów przechodzą UTF-8 bez zniekształceń.
+Zachowanie klienta Dargoth — ZWERYFIKOWANE w źródłach 2026-12-01:
+
+- `index.html`: `<meta charset="UTF-8"/>` — dokument klienta jest UTF-8.
+- Ładowanie pluginu (PluginManager): kod z IndexedDB idzie przez
+  `new Blob([code], {type:'application/javascript'})` — Blob koduje
+  string jako UTF-8 (brak charset w typie = UTF-8 zgodnie ze spec), a
+  dynamiczny import dekoduje UTF-8. Plugin z URL: charset z nagłówka
+  HTTP serwera (marketplace serwuje UTF-8).
+- Renderowanie komponentów stopki (`renderContent`): HTML-string →
+  `element.innerHTML` w dokumencie UTF-8; warianty DOM-node i React
+  też przechodzą przez DOM dokumentu UTF-8. Łańcuchury literałów
+  pluginu (UTF-16 w pamięci) dojadą do ekranu bez zniekształceń.
+- Łącze Latin-1 (bytesToLatin1 w transport.ts) dotyczy WYŁĄCZNIE
+  tekstu z serwera na linii telnet/WS — a ten jest ASCII, więc nie
+  ma kolizji z warstwą UI.
+
+Wniosek: diakrytyki w komponentach stopki, widżetach i oknach pluginu
+są bezpieczne; parsowane teksty gry i tak przychodzą jako ASCII.
 
 ## Co GMCP Arkadii ogólnie oferuje (moduły: Core, Char, Room, Objects, Gmcp_msgs, Mail)
 
