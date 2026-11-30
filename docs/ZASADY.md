@@ -1,0 +1,38 @@
+# Zasady repozytorium ArkBieg
+
+Reguły obowiązujące we wszystkich sesjach. Przy rozbieżnościach
+wygrywają z każdym innym zwyczajem.
+
+## Anonimowość i dane wrażliwe (zasada nadrzędna)
+
+Repo jest prywatne, ale utrzymywane w standardzie publicznym:
+musi dać się je upublicznić jednym kliknięciem bez żadnych zmian.
+
+- **Zakaz imion i nicków postaci graczy** (własnych i cudzych) —
+  w kodzie, dokumentacji, logach, testach, fixture'ach, komunikatach
+  commitów i opisach wydań. Dane z logów sesji przed wniesieniem do
+  repo są anonimizowane: imiona zastępujemy etykietami typu
+  `<postać>`, `<towarzysz-1>`.
+- **Zakaz danych kontowych i sekretów**: tokeny API, hasła, adresy
+  e-mail, identyfikatory sesji z logów, cokolwiek pozwalające
+  powiązać repo z konkretnym kontem gry.
+- Nick GitHub (`Isithunzi000`) jako autor pluginu w `plugin.json`
+  jest dopuszczalny — to publiczna etykieta katalogu pluginów,
+  obecna we wszystkich pluginach projektu.
+- Strażnik: `scripts/check-anon.mjs` uruchamiany w CI na każdym
+  pushu. Lista denylisty w skrypcie jest jedynym jej źródłem prawdy.
+
+## Praca nad kodem (do uzupełnienia przy starcie implementacji)
+
+- Test na nowe zachowanie najpierw, sprawdzany lokalnie, że pada na
+  starym kodzie; test i poprawka w jednym commicie.
+- CI widzi wyłącznie zielone przebiegi; czerwony CI = regresja albo
+  awaria infrastruktury, nigdy element planu. Fix-forward, bez
+  wymuszonych pushy.
+
+## Dokumentacja
+
+- Wszystkie ustalenia trafiają do `docs/` na bieżąco — kontekst
+  rozmowy jest niewiarygodny, repo jest źródłem prawdy.
+- Język polski, rzeczowy opis; zakaz wulgaryzmów i żargonu
+  procesowego.
