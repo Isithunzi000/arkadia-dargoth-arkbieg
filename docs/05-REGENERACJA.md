@@ -17,11 +17,12 @@ jest normą, nie błędem pomiaru.
 
 ### Siedzenie na meblach (karczma: stoły, ławy, krzesła)
 
-65 epizodów odpoczynku z siedzeniem na meblach: **nie widać
-przyspieszenia** (rozkłady czasów jak przy staniu, n małe).
-Uwaga metodologiczna: gracz siada w karczmie zwykle JUŻ wypoczęty,
-więc dane częściowo cenzurowane — brak zmian poziomu = brak pary
-pomiarowej.
+65 epizodów odpoczynku z siedzeniem na meblach: nie widać
+przyspieszenia w samych logach (rozkłady czasów jak przy staniu, n
+małe). Uwaga metodologiczna: gracz siada w karczmie zwykle JUŻ
+wypoczęty, więc dane częściowo cenzurowane — brak zmian poziomu = brak
+pary pomiarowej. **Rozstrzygnięte testem w grze niżej: meble DAJĄ
+`+siedzenie` — ta analiza była zbyt słaba mocą, by to wykazać.**
 
 ### Siedzenie na ziemi (pled/płaszcz)
 
@@ -72,10 +73,11 @@ i siły mentalne bez zmian, więc efekt jest czysto od pozycji.
 Dane operacyjne:
 - Komunikaty gry (stałe wzorce do parsowania): `Rozkladasz na ziemi
   <przedmiot>.`, `Siadasz na <przedmiocie>.`, `wstajesz z X / od X`.
-- Zakres: potwierdzone dla siedzenia na ziemi (pled). **Meble
-  (stół, stołek) — nieprzetestowane**; logi nie wykazały przyspieszenia
-  przy siedzeniu w karczmie, ale próbki były słabe (gracz siadał już
-  wypoczęty). Otwarte do ewentualnego testu na stołku.
+- Zakres: potwierdzone dla siedzenia NA ZIEMI (pled) ORAZ NA MEBLACH
+  (stół — test 2026-12-01: `usiadz przy dlugim stoliku` → `zmeczenia -
+  przyspieszone ( +siedzenie )`). Wniosek: modyfikator zależy od
+  pozycji siedzącej jako takiej, nie od podłoża. Komunikat wyboru:
+  `Gdzie chcesz usiasc? ...` (listuje dostępne), bindy wskazują.
 - Regeneracja stojąc ~10 s/poziom (z logów); siedząc — przyspieszone,
   rząd wielkości do zmierzenia empirycznie przez plugin (filozofia
   termostatu: pętla sama zmierzy bieżący spadek).
@@ -101,5 +103,5 @@ Dane operacyjne:
 | Hipoteza | Stan |
 |---|---|
 | Regeneracja stojąc ~10 s/poziom | potwierdzone mocno (tysiące próbek) |
-| Ziemia/pled przyspiesza | **POTWIERDZONE testem w grze: `+siedzenie`, „w normie" → „przyspieszone"** |
-| Meble przyspieszają | nieprzetestowane (otwarte: test na stołku) |
+| Ziemia/pled przyspiesza | POTWIERDZONE testem: `+siedzenie`, „w normie" → „przyspieszone" |
+| Meble przyspieszają | POTWIERDZONE testem: stół daje ten sam `+siedzenie` |
