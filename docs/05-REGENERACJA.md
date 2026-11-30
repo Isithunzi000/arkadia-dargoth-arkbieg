@@ -55,6 +55,31 @@ tempo regeneracji modyfikują zioła, ubrania, jedzenie i picie — ale
 nie wymienia pozycji wprost. Wniosek: mechanika modyfikatorów istnieje
 na pewno; wpływ siedzenia — **niepotwierdzony, do sprawdzenia komendą**.
 
+## POTWIERDZENIE BEZPOŚREDNIE (2026-12-01, test w grze)
+
+Test użytkownika — stojąc vs siedząc na pledzie na ziemi
+(`rozloz pled` + `usiadz na pledzie`), z włączonymi modyfikatorami:
+
+```
+stojąc:   zmeczenia - w normie
+siedząc:  zmeczenia - przyspieszone             ( +siedzenie )
+```
+
+**Siedzenie daje modyfikator `+siedzenie` — o jeden poziom w górę
+skali tempa regeneracji („w normie" → „przyspieszone").** Kondycja
+i siły mentalne bez zmian, więc efekt jest czysto od pozycji.
+
+Dane operacyjne:
+- Komunikaty gry (stałe wzorce do parsowania): `Rozkladasz na ziemi
+  <przedmiot>.`, `Siadasz na <przedmiocie>.`, `wstajesz z X / od X`.
+- Zakres: potwierdzone dla siedzenia na ziemi (pled). **Meble
+  (stół, stołek) — nieprzetestowane**; logi nie wykazały przyspieszenia
+  przy siedzeniu w karczmie, ale próbki były słabe (gracz siadał już
+  wypoczęty). Otwarte do ewentualnego testu na stołku.
+- Regeneracja stojąc ~10 s/poziom (z logów); siedząc — przyspieszone,
+  rząd wielkości do zmierzenia empirycznie przez plugin (filozofia
+  termostatu: pętla sama zmierzy bieżący spadek).
+
 ## Implikacje dla ArkBiegu (filozofia termostatu bez zmian)
 
 - Nawet jeśli siedzenie daje bonus, **plugin nie musi go modelować** —
@@ -76,5 +101,5 @@ na pewno; wpływ siedzenia — **niepotwierdzony, do sprawdzenia komendą**.
 | Hipoteza | Stan |
 |---|---|
 | Regeneracja stojąc ~10 s/poziom | potwierdzone mocno (tysiące próbek) |
-| Meble nie przyspieszają wyraźnie | brak dowodu przyspieszenia (słaba moc testu) |
-| Ziemia/pled przyspiesza | **brak danych — wymaga testu komendą `regeneracja`** |
+| Ziemia/pled przyspiesza | **POTWIERDZONE testem w grze: `+siedzenie`, „w normie" → „przyspieszone"** |
+| Meble przyspieszają | nieprzetestowane (otwarte: test na stołku) |
