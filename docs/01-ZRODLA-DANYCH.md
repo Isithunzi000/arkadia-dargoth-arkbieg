@@ -80,6 +80,16 @@ Analiza 576 sesji (ruch.tsv + surowe logi):
   tempa kroku (delta czasu między lokacjami). Predykcja NIE może
   zakładać stałego kosztu „na lokację" — koszt jest obserwowany
   empirycznie z samego strumienia zmęczenia.
+- **Tryby predykcji (decyzja 2026-12-01):** jednostka predykcji
+  podąża za nośnikiem kosztu. Postać nieruchoma + wzrost → predykcja
+  wyłącznie czasowa („za ~40 s: ..."). Postać w ruchu + wzrost →
+  predykcja ruchowa jako główna („za ~12 lok: ..."), czas wyprowadzany
+  z niej (lokacje × tempo). Spadek poziomu → licznik regeneracji
+  czasowy, ruch bez znaczenia. Przełączanie trybu z histerezą (stan
+  ruchu z okna kilkunastu sekund od ostatniego `mapMove`), inaczej
+  chip skacze między trybami przy chwilowym postoju. W trybie
+  stacjonarnym ticki są impulsowe (rundy walki) — wygładzanie w oknie
+  czasowym, parametr do kalibracji LIVE.
 
 ## Co GMCP Arkadii ogólnie oferuje (moduły: Core, Char, Room, Objects, Gmcp_msgs, Mail)
 
