@@ -152,6 +152,27 @@ test("statystyki: rozdział czasu ruch/bezruch z histerezy", () => {
   assert.equal(s.stationaryMs, 10_000);
 });
 
+test("parametry okien przez getter reagują na zmianę ustawień", () => {
+  const clock = new ManualClock(0);
+  let histMs = 20_000;
+  let smoothMs = 45_000;
+  const engine = new FatigueEngine({
+    clock,
+    histMs: () => histMs,
+    smoothMs: () => smoothMs,
+  });
+  engine.noteMapMove();
+  clock.advance(15_000);
+  histMs = 5000; // gracz skraca histerezę w ustawieniach
+  assert.equal(engine.workMode(), "stationary"); // 15 s > nowe 5 s
+  engine.setLevel(2); // t=15 s
+  clock.advance(10_000); // t=25 s
+  engine.setLevel(6); // t=25 s
+  assert.equal(engine.trend(), "rising"); // oba odczyty w oknie 45 s
+  smoothMs = 5000; // gracz skraca wygładzanie
+  assert.equal(engine.trend(), "stable"); // t=15 s poza oknem 5 s — jeden odczyt
+});
+
 test("reset: zmiana postaci czyści stan sesji", () => {
   const { engine } = setup();
   engine.setLevel(7);

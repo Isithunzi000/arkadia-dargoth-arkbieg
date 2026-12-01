@@ -5,7 +5,7 @@ import { parsePaceFromLine, type GamePace } from "../core/pace.js";
 export interface TextTriggers {
   register(
     pattern: RegExp,
-    callback: (line: { text: string }) => void,
+    callback: (line: { text: string }) => unknown,
     tag?: string,
   ): unknown;
   removeByTag(tag: string): void;

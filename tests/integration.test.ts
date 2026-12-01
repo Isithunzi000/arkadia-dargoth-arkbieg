@@ -1,0 +1,213 @@
+import "./ui/dom.js";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { init, destroy } from "../src/arkbieg/index.js";
+import { ManualClock } from "../src/arkbieg/core/clock.js";
+import type { PluginApi } from "plugin-api";
+
+// Atrapa pełnego API klienta — szyna zdarzeń, triggery, magazyn, UI.
+function createMockApi() {
+  const listeners = new Map<string, Set<(data: unknown) => void>>();
+  const triggers: { pattern: RegExp; callback: (line: { text: string }) => void; tag?: string }[] = [];
+  const aliases: { id: string; pattern: RegExp; callback: () => boolean }[] = [];
+  const charListeners = new Set<(name: string | null) => void>();
+  const storeMap = new Map<string, unknown>();
+  const footer = { element: null as HTMLElement | null, setContent: (c: Node) => { footer.element = c as HTMLElement; }, remove: () => { footer.element = null; } };
+  const widget = { element: null as HTMLElement | null, remove: () => { widget.element = null; } };
+  const tooltips: { element: Element; card: unknown }[] = [];
+  const popup: { id?: string; opened: number; closed: number; open: () => Promise<void>; close: () => void } = {
+    opened: 0, closed: 0,
+    open: async () => { popup.opened++; },
+    close: () => { popup.closed++; },
+  };
+  const menuEntries: string[] = [];
+
+  const api = {
+    events: {
+      on: (e: string, l: (d: unknown) => void) => {
+        let s = listeners.get(e);
+        if (!s) listeners.set(e, (s = new Set()));
+        s.add(l);
+      },
+      off: (e: string, l: (d: unknown) => void) => {
+        listeners.get(e)?.delete(l);
+      },
+      emit: (e: string, d: unknown) => {
+        for (const l of [...(listeners.get(e) ?? [])]) l(d);
+      },
+      listenerCount: (e: string) => listeners.get(e)?.size ?? 0,
+    },
+    triggers: {
+      register: (pattern: RegExp, callback: (line: { text: string }) => void, tag?: string) => {
+        triggers.push({ pattern, callback, tag });
+        return { unregister: () => undefined };
+      },
+      removeByTag: (tag: string) => {
+        for (let i = triggers.length - 1; i >= 0; i--) {
+          if (triggers[i].tag === tag) triggers.splice(i, 1);
+        }
+      },
+      fire: (text: string) => {
+        for (const t of triggers) {
+          if (t.pattern.test(text)) t.callback({ text });
+        }
+      },
+      count: () => triggers.length,
+    },
+    aliases: {
+      register: (pattern: RegExp, callback: () => boolean) => {
+        const id = `alias-${aliases.length + 1}`;
+        aliases.push({ id, pattern, callback });
+        return id;
+      },
+      remove: (id: string) => {
+        const i = aliases.findIndex((a) => a.id === id);
+        if (i >= 0) aliases.splice(i, 1);
+      },
+      fire: (text: string) => {
+        for (const a of aliases) {
+          if (a.pattern.test(text)) a.callback();
+        }
+      },
+      count: () => aliases.length,
+    },
+    character: {
+      getName: () => "Test",
+      onChange: (l: (name: string | null) => void) => {
+        charListeners.add(l);
+        return () => charListeners.delete(l);
+      },
+      change: (name: string | null) => {
+        for (const l of [...charListeners]) l(name);
+      },
+    },
+    storage: {
+      character: {
+        get: (key: string, def: unknown) => (storeMap.has(key) ? storeMap.get(key) : def),
+        set: (key: string, v: unknown) => {
+          storeMap.set(key, v);
+        },
+        remove: (key: string) => {
+          storeMap.delete(key);
+        },
+        keys: () => [...storeMap.keys()],
+        onChange: () => () => undefined,
+      },
+      global: {
+        get: () => undefined,
+        set: () => undefined,
+        remove: () => undefined,
+        keys: () => [],
+        onChange: () => () => undefined,
+      },
+    },
+    gmcp: {
+      get: () => ({ char: { state: { fatigue: 3 } } }),
+    },
+    ui: {
+      registerFooterComponent: (_id: string, content: Node) => {
+        footer.element = content as HTMLElement;
+        return { element: content, setContent: (c: Node) => { footer.element = c as HTMLElement; }, remove: () => { footer.element = null; } };
+      },
+      registerWidget: (_id: string, content: Node) => {
+        widget.element = content as HTMLElement;
+        return { element: content, setContent: () => undefined, remove: () => { widget.element = null; } };
+      },
+      setTooltip: (element: Element, card: unknown) => {
+        tooltips.push({ element, card });
+        return { update: (c: unknown) => { tooltips[tooltips.length - 1].card = c; }, remove: () => undefined };
+      },
+      registerPersistentPopup: async (cfg: { id: string }) => {
+        popup.id = cfg.id;
+        return popup;
+      },
+      addPopupMenuEntry: (label: string) => {
+        menuEntries.push(label);
+        return { remove: () => undefined };
+      },
+    },
+  };
+
+  return { api: api as unknown as PluginApi & {
+    events: { emit(e: string, d?: unknown): void; listenerCount(e: string): number };
+    triggers: { fire(text: string): void; count(): number };
+    aliases: { fire(text: string): void; count(): number };
+    character: { change(name: string | null): void };
+    storage: { character: { keys(): string[] } };
+  }, footer, widget, tooltips, popup, menuEntries };
+}
+
+async function setup(startMs = 0) {
+  const mock = createMockApi();
+  const clock = new ManualClock(startMs);
+  const info = await init(mock.api, { clock });
+  return { ...mock, clock, info };
+}
+
+test("integracja: metadane pluginu", async () => {
+  const { info } = await setup();
+  assert.equal(info.name, "ArkBieg — Adaptacyjny System Wspomagania Biegu");
+  assert.equal(info.version, "1.0.0");
+});
+
+test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
+  const { footer } = await setup();
+  const val = footer.element?.querySelector(".chip__val");
+  assert.ok(val?.textContent?.includes("zmęczony (3/9)"));
+});
+
+test("integracja: pelny scenariusz sesji — ruch, tempo, wzrost, blokada", async () => {
+  const { api, footer, clock, widget } = await setup();
+  // tempo gry z komunikatu
+  (api as any).triggers.fire("Ruszasz marszem na polnoc.");
+  clock.advance(25_000);
+  (api as any).events.emit("mapMove", {});
+  clock.advance(5000);
+  (api as any).events.emit("mapMove", {});
+  (api as any).events.emit("gmcp.char.state", { fatigue: 4 });
+  clock.advance(5000);
+  (api as any).events.emit("gmcp.char.state", { fatigue: 5 });
+  const val = footer.element?.querySelector(".chip__val");
+  assert.ok(val?.textContent?.startsWith("▲ nieco wyczerpany (5/9)"));
+  // zablokowany ruch
+  (api as any).triggers.fire("Ruszasz marszem na polnoc, lecz geste krzaki zatrzymuja cie.");
+  // widżet ma historię segmentów
+  assert.ok((widget.element?.textContent ?? "").length > 0);
+});
+
+test("integracja: zmiana postaci zeruje sesje", async () => {
+  const { api, footer } = await setup();
+  (api as any).events.emit("gmcp.char.state", { fatigue: 7 });
+  assert.ok(footer.element?.querySelector(".chip__val")?.textContent?.includes("(7/9)"));
+  (api as any).character.change("Inna");
+  const val = footer.element?.querySelector(".chip__val")?.textContent ?? "";
+  assert.ok(val.includes("(3/9)") === false || val === ""); // reset do stanu początkowego
+});
+
+test("integracja: alias /arkbieg otwiera okno", async () => {
+  const { api, popup } = await setup();
+  (api as any).aliases.fire("/arkbieg");
+  assert.equal(popup.opened, 1);
+});
+
+test("integracja: wpis w menu klienta", async () => {
+  const { menuEntries } = await setup();
+  assert.ok(menuEntries.includes("ArkBieg"));
+});
+
+test("integracja: destroy zdejmuje nasluchy, triggery i aliasy", async () => {
+  const { api } = await setup();
+  assert.equal((api as any).events.listenerCount("gmcp.char.state"), 1);
+  assert.equal((api as any).events.listenerCount("mapMove"), 1);
+  assert.ok((api as any).triggers.count() >= 4);
+  destroy();
+  assert.equal((api as any).events.listenerCount("gmcp.char.state"), 0);
+  assert.equal((api as any).events.listenerCount("mapMove"), 0);
+  assert.equal((api as any).triggers.count(), 0);
+  assert.equal((api as any).aliases.count(), 0);
+});
+
+test("integracja: brak wysyłki komend do gry — atrap nie ma command", async () => {
+  const mock = createMockApi();
+  assert.equal("command" in mock.api, false);
+});

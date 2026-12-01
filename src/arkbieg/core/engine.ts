@@ -33,8 +33,8 @@ function median(sortedAsc: readonly number[]): number {
 // Mierzy i wygładza — nie modeluje mechaniki gry.
 export class FatigueEngine {
   private readonly clock: Clock;
-  private readonly histMs: number;
-  private readonly smoothMs: number;
+  private readonly getHistMs: () => number;
+  private readonly getSmoothMs: () => number;
 
   private curLevel = 0;
   private hasLevel = false;
@@ -61,10 +61,14 @@ export class FatigueEngine {
   private lastMoveMs: number | null = null;
   private lastTickMs: number;
 
-  constructor(opts: { clock: Clock; histMs: number; smoothMs: number }) {
+  constructor(opts: {
+    clock: Clock;
+    histMs: number | (() => number);
+    smoothMs: number | (() => number);
+  }) {
     this.clock = opts.clock;
-    this.histMs = opts.histMs;
-    this.smoothMs = opts.smoothMs;
+    this.getHistMs = typeof opts.histMs === "function" ? opts.histMs : () => opts.histMs as number;
+    this.getSmoothMs = typeof opts.smoothMs === "function" ? opts.smoothMs : () => opts.smoothMs as number;
     this.lastTickMs = opts.clock.now();
   }
 
@@ -77,7 +81,7 @@ export class FatigueEngine {
     if (this.hasLevel) this.timeOnLevelMs[this.curLevel] += dt;
     this.sessionMs += dt;
     if (this.lastMoveMs !== null) {
-      const motionEnd = Math.min(now, this.lastMoveMs + this.histMs);
+      const motionEnd = Math.min(now, this.lastMoveMs + this.getHistMs());
       const motionPart = Math.max(0, motionEnd - this.lastTickMs);
       this.motionMs += motionPart;
       this.stationaryMs += dt - motionPart;
@@ -112,7 +116,7 @@ export class FatigueEngine {
     this.history.push({ t: this.clock.now(), level: lvl, moves: this.movesSinceSet });
     this.movesSinceSet = 0;
     // zdarzenia starsze niż okno wygładzania nie wpłyną już na wyniki
-    const cutoff = this.clock.now() - this.smoothMs;
+    const cutoff = this.clock.now() - this.getSmoothMs();
     while (this.history.length > 2 && this.history[0].t < cutoff) {
       this.history.shift();
     }
@@ -133,13 +137,13 @@ export class FatigueEngine {
   workMode(): WorkMode {
     this.settle();
     if (this.lastMoveMs === null) return "stationary";
-    return this.clock.now() - this.lastMoveMs < this.histMs ? "motion" : "stationary";
+    return this.clock.now() - this.lastMoveMs < this.getHistMs() ? "motion" : "stationary";
   }
 
   trend(): Trend {
     this.settle();
     const now = this.clock.now();
-    const inWindow = this.history.filter((h) => now - h.t <= this.smoothMs);
+    const inWindow = this.history.filter((h) => now - h.t <= this.getSmoothMs());
     if (inWindow.length < 2) return "stable";
     const first = inWindow[0].level;
     const last = inWindow[inWindow.length - 1].level;
@@ -156,7 +160,7 @@ export class FatigueEngine {
     for (let i = 1; i < this.history.length; i++) {
       const a = this.history[i - 1];
       const b = this.history[i];
-      if (now - b.t > this.smoothMs) continue;
+      if (now - b.t > this.getSmoothMs()) continue;
       if (b.moves !== 0) continue;
       const drop = a.level - b.level;
       if (drop <= 0) continue;
@@ -174,7 +178,7 @@ export class FatigueEngine {
     for (let i = 1; i < this.history.length; i++) {
       const a = this.history[i - 1];
       const b = this.history[i];
-      if (now - b.t > this.smoothMs) continue;
+      if (now - b.t > this.getSmoothMs()) continue;
       if (b.moves !== 0) continue;
       const rise = b.level - a.level;
       if (rise <= 0) continue;

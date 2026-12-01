@@ -5,14 +5,234 @@ import {
   PLUGIN_AUTHOR,
   PLUGIN_DESCRIPTION,
 } from "./meta.js";
+import type { Clock } from "./core/clock.js";
+import { systemClock } from "./core/clock.js";
+import { FatigueEngine } from "./core/engine.js";
+import { PaceTracker, type GamePace } from "./core/pace.js";
+import { predict, type Prediction } from "./core/prediction.js";
+import { createGmcpCharStateAdapter } from "./adapters/gmcpCharState.js";
+import { createMapMoveAdapter } from "./adapters/mapMove.js";
+import { createTextSignalsAdapter, type TextTriggers } from "./adapters/textSignals.js";
+import { createCharacterAdapter } from "./adapters/character.js";
+import { SettingsStore } from "./settings/store.js";
+import type { ArkBiegSettings } from "./settings/defaults.js";
+import { ChipView } from "./ui/chip.js";
+import { buildTooltip } from "./ui/tooltip.js";
+import { ArkBiegWindow, type SetTooltipFn } from "./ui/window.js";
+import { WidgetView, type HistoryPoint } from "./ui/widget.js";
 
 /**
- * Stały identyfikator pluginu - dane i okna zapisywane pod nim,
+ * Stały identyfikator pluginu — dane i okna zapisywane pod nim,
  * nie pod adresem. Nie zmieniać między wersjami.
  */
 export const stableId = "arkbieg";
 
-export async function init(api: PluginApi): Promise<PluginInfo> {
+// Wstrzyknięcie zegara wyłącznie na potrzeby testów; klient zawsze
+// dostaje domyślny zegar systemowy.
+export interface InitDeps {
+  clock?: Clock;
+}
+
+const HISTORY_SPAN_MS = 10 * 60 * 1000; // widżet: ostatnie 10 minut
+const PACE_SAVE_INTERVAL_MS = 60_000;
+
+let cleanup: (() => void) | null = null;
+
+export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginInfo> {
+  const clock = deps.clock ?? systemClock;
+  const store = new SettingsStore(api.storage.character);
+  let settings = store.load();
+  const savedPace = store.loadPace();
+
+  const engine = new FatigueEngine({
+    clock,
+    histMs: () => settings.histMs,
+    smoothMs: () => settings.smoothMs,
+  });
+  const tracker = new PaceTracker(() => clock.now(), settings.paceSamples);
+  let paceName: GamePace | null = null;
+  let lastPaceSaveMs = clock.now();
+  const history: HistoryPoint[] = [];
+  let destroyed = false;
+
+  // --- UI ---
+  const chip = new ChipView(() => {
+    void popupHandle?.open();
+  });
+  const footerHandle = api.ui.registerFooterComponent("arkbieg", chip.element, "end");
+  const chipTip = api.ui.setTooltip(chip.element, null);
+
+  const widget = new WidgetView();
+  const widgetHandle = api.ui.registerWidget("arkbieg", widget.element, { label: "ArkBieg" });
+
+  const windowView = new ArkBiegWindow(
+    settings,
+    {
+      onSettingsChange: (next) => {
+        settings = next;
+        store.save(next);
+        windowView.updateSettings(next);
+        refresh();
+      },
+      onRestoreDefaults: () => {
+        settings = store.restoreDefaults();
+        windowView.updateSettings(settings);
+        refresh();
+      },
+    },
+    api.ui.setTooltip.bind(api.ui) as SetTooltipFn,
+  );
+
+  let popupHandle: { open(): Promise<void>; close(): void } | null = null;
+
+  function savedPaceSeconds(): number | null {
+    if (paceName === null) return null;
+    const hit = savedPace?.find((p) => p.pace === paceName);
+    return hit ? hit.medianSeconds : null;
+  }
+
+  function computePrediction(): Prediction {
+    return predict(
+      {
+        level: engine.level,
+        trend: engine.trend(),
+        mode: engine.workMode(),
+        levelsPerLoc: engine.motionLevelsPerLocation(),
+        secPerLoc: tracker.secondsPerLocation() ?? savedPaceSeconds(),
+        riseSecPerLevel: engine.risingSecondsPerLevel(),
+        recoverySecPerLevel: engine.recoverySecondsPerLevel(),
+      },
+      { horizonLoc: settings.horizonLoc },
+    );
+  }
+
+  function trimHistory(): void {
+    const cutoff = clock.now() - HISTORY_SPAN_MS;
+    while (history.length > 0 && history[0].t < cutoff) history.shift();
+  }
+
+  function maybeSavePace(force = false): void {
+    const now = clock.now();
+    if (!force && now - lastPaceSaveMs < PACE_SAVE_INTERVAL_MS) return;
+    lastPaceSaveMs = now;
+    store.savePace(tracker.paceStats());
+  }
+
+  function refresh(): void {
+    if (destroyed) return;
+    const prediction = computePrediction();
+    chip.update({
+      level: engine.level,
+      trend: engine.trend(),
+      mode: engine.workMode(),
+      prediction,
+      warningLevel: settings.warningLevel,
+      hideChipAtRest: settings.hideChipAtRest,
+    });
+    chipTip.update(
+      buildTooltip({
+        level: engine.level,
+        trend: engine.trend(),
+        paceName,
+        prediction,
+      }),
+    );
+    widget.update(
+      settings.showWidget
+        ? { level: engine.level, trend: engine.trend(), prediction, history }
+        : { level: engine.level, trend: engine.trend(), prediction, history: [] },
+      clock.now(),
+    );
+    windowView.updateStats(engine.stats(), tracker.paceStats());
+  }
+
+  // --- adaptery ---
+  const unsubGmcp = createGmcpCharStateAdapter(api.events, {
+    setLevel: (level) => {
+      engine.setLevel(level);
+      history.push({ t: clock.now(), level: engine.level });
+      trimHistory();
+      maybeSavePace();
+      refresh();
+    },
+  });
+  const unsubMapMove = createMapMoveAdapter(api.events, {
+    noteMove: () => {
+      engine.noteMapMove();
+      tracker.noteMove();
+      refresh();
+    },
+  });
+  const unsubText = createTextSignalsAdapter(api.triggers as unknown as TextTriggers, {
+    setGamePace: (pace) => {
+      paceName = pace;
+      tracker.setGamePace(pace);
+      refresh();
+    },
+    noteBlockedMove: () => {
+      engine.noteBlockedMove();
+      refresh();
+    },
+    // siedzenie i wstawanie: stan obserwowany, nie modelowany (docs/05)
+    noteSit: () => refresh(),
+    noteStand: () => refresh(),
+  });
+  const unsubCharacter = createCharacterAdapter(api.character, () => {
+    engine.reset();
+    tracker.reset();
+    history.length = 0;
+    paceName = null;
+    refresh();
+  });
+
+  // początkowy poziom ze snapshotu GMCP — chip działa od razu po zalogowaniu
+  const snapshot = api.gmcp.get();
+  const initialFatigue = snapshot?.char?.state?.fatigue;
+  if (typeof initialFatigue === "number" && Number.isFinite(initialFatigue)) {
+    engine.setLevel(initialFatigue);
+    history.push({ t: clock.now(), level: engine.level });
+  }
+
+  // liczniki czasowe (regeneracja, predykcja) tykają co sekundę
+  const interval = setInterval(() => {
+    maybeSavePace();
+    refresh();
+  }, 1000);
+  (interval as unknown as { unref?: () => void }).unref?.();
+
+  // --- okno i alias ---
+  popupHandle = await api.ui.registerPersistentPopup({
+    id: "arkbieg",
+    title: "ArkBieg",
+    createContent: () => windowView.element,
+  });
+  const aliasId = api.aliases.register(/^\/arkbieg$/, () => {
+    void popupHandle?.open();
+    return true;
+  });
+  const menuEntry = api.ui.addPopupMenuEntry("ArkBieg", () => {
+    void popupHandle?.open();
+  });
+
+  refresh();
+
+  cleanup = () => {
+    destroyed = true;
+    clearInterval(interval);
+    unsubGmcp();
+    unsubMapMove();
+    unsubText();
+    unsubCharacter();
+    api.aliases.remove(aliasId);
+    menuEntry.remove();
+    chipTip.remove();
+    widgetHandle.remove();
+    footerHandle.remove();
+    maybeSavePace(true);
+    popupHandle?.close();
+    cleanup = null;
+  };
+
   return {
     name: PLUGIN_NAME,
     version: PLUGIN_VERSION,
@@ -21,7 +241,8 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
   };
 }
 
-export async function destroy(): Promise<void> {
-  // Etap F: sprzątanie nasłuchów, timerów i triggerów niesprzątanych
-  // automatycznie przez klienta.
+export function destroy(): void {
+  // Zdejmuje nasłuchy, timery i triggery niesprzątane automatycznie
+  // przez klienta. Bezpieczne przy wielokrotnym wywołaniu.
+  cleanup?.();
 }
