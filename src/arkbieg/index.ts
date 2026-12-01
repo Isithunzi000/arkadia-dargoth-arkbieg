@@ -60,7 +60,11 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     void popupHandle?.open();
   });
   const footerHandle = api.ui.registerFooterComponent("arkbieg", chip.element, "end");
-  const chipTip = api.ui.setTooltip(chip.element, null);
+  // starsze wersje klienta moga zwracac undefined zamiast handle
+  const chipTip = (api.ui.setTooltip(chip.element, null) ?? null) as {
+    update(card: unknown): void;
+    remove(): void;
+  } | null;
 
   const widget = new WidgetView();
   const widgetHandle = api.ui.registerWidget("arkbieg", widget.element, { label: "ArkBieg" });
@@ -129,7 +133,20 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
       warningLevel: settings.warningLevel,
       hideChipAtRest: settings.hideChipAtRest,
     });
-    chipTip.update(
+    widget.update(
+      {
+        visible: settings.showWidget,
+        level: engine.level,
+        trend: engine.trend(),
+        prediction,
+        history,
+      },
+      clock.now(),
+    );
+    windowView.updateStats(engine.stats(), tracker.paceStats());
+    // tooltip na koniec: starszy klient moze nie zwracac handle i jedynie
+    // on nie moze zablokowac odswiezania pozostalych powierzchni
+    chipTip?.update?.(
       buildTooltip({
         level: engine.level,
         trend: engine.trend(),
@@ -137,13 +154,6 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
         prediction,
       }),
     );
-    widget.update(
-      settings.showWidget
-        ? { level: engine.level, trend: engine.trend(), prediction, history }
-        : { level: engine.level, trend: engine.trend(), prediction, history: [] },
-      clock.now(),
-    );
-    windowView.updateStats(engine.stats(), tracker.paceStats());
   }
 
   // --- adaptery ---
@@ -225,7 +235,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     unsubCharacter();
     api.aliases.remove(aliasId);
     menuEntry.remove();
-    chipTip.remove();
+    chipTip?.remove?.();
     widgetHandle.remove();
     footerHandle.remove();
     maybeSavePace(true);

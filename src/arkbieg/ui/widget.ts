@@ -9,6 +9,8 @@ export interface HistoryPoint {
 }
 
 export interface WidgetState {
+  /** false = element oprozniony, klient ukrywa plytke widzetu */
+  visible: boolean;
   level: number;
   trend: Trend;
   prediction: Prediction;
@@ -64,7 +66,8 @@ function formatTime(t: number): string {
   return `${hh}:${mm}:${ss}`;
 }
 
-// Widżet z paskiem segmentów czasowych. Pusty element = ukryty.
+// Widżet z paskiem segmentów czasowych. Gdy niewidoczny, element jest
+// całkowicie pusty — klient wtedy sam chowa plytkę widżetu.
 export class WidgetView {
   readonly element: HTMLDivElement;
   private readonly head: HTMLDivElement;
@@ -93,16 +96,10 @@ export class WidgetView {
   }
 
   update(state: WidgetState, now: number): void {
-    if (state.history.length === 0) {
-      // brak historii — element pusty, klient ukrywa widżet
-      this.head.textContent = "";
-      this.bar.textContent = "";
-      this.head.style.display = "none";
-      this.bar.style.display = "none";
+    if (!state.visible) {
+      this.element.replaceChildren();
       return;
     }
-    this.head.style.display = "";
-    this.bar.style.display = "";
     this.head.textContent = chipText(state);
 
     this.bar.textContent = "";
@@ -114,7 +111,9 @@ export class WidgetView {
         cell.style.background = bandColor(seg.level);
         cell.title = `${seg.level}/9 · ${formatTime(seg.end)}`;
       } else {
-        cell.style.background = "transparent";
+        // tor bez danych — widoczna struktura, bez koloru skali
+        cell.style.background = "var(--popup-text)";
+        cell.style.opacity = "0.15";
       }
       this.bar.appendChild(cell);
     }

@@ -224,28 +224,45 @@ export class ArkBiegWindow {
     return panel;
   }
 
-  private rowShell(label: string, tooltip: string): { row: HTMLElement; labelEl: HTMLElement } {
+  private rowShell(
+    label: string,
+    tooltip: string,
+    kind: "step" | "check",
+  ): { row: HTMLElement; labelEl: HTMLElement } {
     const row = document.createElement("div");
-    row.className = "arkbieg-row";
+    row.className = kind === "step" ? "arkbieg-row arkbieg-row--step" : "arkbieg-row arkbieg-row--check";
     row.style.display = "flex";
-    row.style.alignItems = "center";
-    row.style.gap = "8px";
-    row.style.padding = "3px 0";
+    row.style.gap = "4px";
+    row.style.padding = "4px 0";
 
     const labelEl = document.createElement("span");
     labelEl.className = "arkbieg-row__label";
-    labelEl.style.flex = "1";
     labelEl.textContent = label;
-    row.appendChild(labelEl);
     this.setTooltip(labelEl, {
       header: "ArkBieg",
       rows: [{ label: label, content: tooltip }],
     });
+    if (kind === "step") {
+      // etykieta nad kontrolkami — zero rozcigania na szerokosc okna
+      row.style.flexDirection = "column";
+      row.style.alignItems = "flex-start";
+      row.appendChild(labelEl);
+    } else {
+      // checkbox z etykieta w jednym rzedzie, od lewej
+      row.style.flexDirection = "row";
+      row.style.alignItems = "center";
+    }
     return { row, labelEl };
   }
 
   private buildStepRow(def: StepRowDef): HTMLElement {
-    const { row } = this.rowShell(def.label, def.tooltip);
+    const { row } = this.rowShell(def.label, def.tooltip, "step");
+
+    const controls = document.createElement("div");
+    controls.className = "arkbieg-row__controls";
+    controls.style.display = "flex";
+    controls.style.alignItems = "center";
+    controls.style.gap = "8px";
 
     const step = document.createElement("span");
     step.className = "arkbieg-step";
@@ -277,28 +294,30 @@ export class ArkBiegWindow {
     step.appendChild(val);
     this.stepVals.set(def.key, val);
     step.appendChild(mkBtn("+", "▶"));
-    row.appendChild(step);
+    controls.appendChild(step);
 
     if (def.unit) {
       const unit = document.createElement("span");
       unit.textContent = def.unit;
-      row.appendChild(unit);
+      controls.appendChild(unit);
     }
     const hint = document.createElement("span");
     hint.className = "arkbieg-row__hint";
     hint.style.color = "var(--popup-text-faint)";
     hint.style.fontSize = "11px";
     hint.textContent = def.hint;
-    row.appendChild(hint);
+    controls.appendChild(hint);
+    row.appendChild(controls);
     return row;
   }
 
   private buildCheckRow(def: (typeof CHECK_ROWS)[number]): HTMLElement {
-    const { row } = this.rowShell(def.label, def.tooltip);
+    const { row, labelEl } = this.rowShell(def.label, def.tooltip, "check");
     const label = document.createElement("label");
     label.className = "arkbieg-check";
     label.style.display = "inline-flex";
     label.style.alignItems = "center";
+    label.style.gap = "6px";
     const input = document.createElement("input");
     input.type = "checkbox";
     input.checked = this.current[def.key];
@@ -306,6 +325,7 @@ export class ArkBiegWindow {
       this.applySettings({ ...this.current, [def.key]: input.checked });
     });
     label.appendChild(input);
+    label.appendChild(labelEl);
     row.appendChild(label);
     return row;
   }

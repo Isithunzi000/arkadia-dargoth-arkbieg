@@ -49,6 +49,32 @@ test("okno: wiersze ustawien z etykietami i zakresami", () => {
   assert.ok(html.includes("dozwolone: 15–120 (krok 5 s)"));
 });
 
+test("okno: uklad wierszy - etykieta nad kontrolkami, bez rozciagania", () => {
+  const { win } = setup();
+  const stepRows = win.element.querySelectorAll(".arkbieg-row--step");
+  assert.equal(stepRows.length, 4);
+  for (const r of Array.from(stepRows)) {
+    const row = r as HTMLElement;
+    assert.equal(row.style.flexDirection, "column"); // etykieta nad kontrolkami
+    const label = row.querySelector(".arkbieg-row__label");
+    assert.ok(label);
+    assert.equal(row.firstElementChild, label); // etykieta pierwsza
+    const controls = row.querySelector(".arkbieg-row__controls");
+    assert.ok(controls); // kontrolki w osobnym wierszu
+    assert.ok(controls.querySelector("[data-dir='+']"));
+    assert.ok(controls.textContent?.includes("dozwolone"));
+  }
+  const checkRows = win.element.querySelectorAll(".arkbieg-row--check");
+  assert.equal(checkRows.length, 2);
+  for (const r of Array.from(checkRows)) {
+    const row = r as HTMLElement;
+    assert.equal(row.style.flexDirection, "row");
+    const label = row.querySelector(".arkbieg-row__label") as HTMLElement;
+    assert.ok(label);
+    assert.notEqual(label.style.flex, "1"); // etykieta nie rozciaga sie na cala szerokosc
+  }
+});
+
 test("okno: wartosci krokowe renderowane z jednostkami", () => {
   const { win } = setup();
   const vals = Array.from(win.element.querySelectorAll(".arkbieg-step__val")).map(

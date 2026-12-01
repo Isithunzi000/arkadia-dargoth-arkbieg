@@ -19,7 +19,8 @@ const TONE_DOT: Record<string, string> = {
 };
 
 // Wskaźnik w stopce: geometria i klasy chipów klienta, wartość w kolorze
-// tekstu popup, stan niesiony kropką i obwódką. Pusty element = ukryty.
+// tekstu popup, stan niesiony kropką i obwódką. Ukryty ton = element
+// display:none, bez pustej ramki.
 export class ChipView {
   readonly element: HTMLSpanElement;
   private readonly dot: HTMLSpanElement;
@@ -56,10 +57,11 @@ export class ChipView {
     this.element.classList.remove("chip--warn", "chip--danger");
 
     if (tone === "hidden") {
-      this.val.textContent = "";
-      this.dot.style.background = TONE_DOT.faint;
+      // calkowite ukrycie — bez pustej ramki w stopce
+      this.element.style.display = "none";
       return;
     }
+    this.element.style.display = "";
 
     this.val.textContent = chipText(state);
 

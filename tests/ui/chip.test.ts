@@ -71,8 +71,24 @@ test("chip: spoczynek na poziomie 0-2 czysci element (ukryty)", () => {
     prediction: { kind: "none" }, warningLevel: 6, hideChipAtRest: true,
   });
   assert.equal(view.element.textContent, "");
+  assert.equal(view.element.style.display, "none"); // brak pustej ramki
   assert.ok(!view.element.classList.contains("chip--warn"));
   assert.ok(!view.element.classList.contains("chip--danger"));
+});
+
+test("chip: powrot ze spoczynku pokazuje element z powrotem", () => {
+  const view = new ChipView(() => undefined);
+  view.update({
+    level: 1, trend: "stable", mode: "stationary",
+    prediction: { kind: "none" }, warningLevel: 6, hideChipAtRest: true,
+  });
+  assert.equal(view.element.style.display, "none");
+  view.update({
+    level: 5, trend: "rising", mode: "motion",
+    prediction: RISE_MOTION, warningLevel: 6, hideChipAtRest: true,
+  });
+  assert.equal(view.element.style.display, "");
+  assert.ok(view.element.textContent !== "");
 });
 
 test("chip: stan neutralny kropka w text-faint, ruch na niskim poziomie success-light", () => {

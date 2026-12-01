@@ -6,7 +6,8 @@ import { ManualClock } from "../src/arkbieg/core/clock.js";
 import type { PluginApi } from "plugin-api";
 
 // Atrapa pełnego API klienta — szyna zdarzeń, triggery, magazyn, UI.
-function createMockApi() {
+// legacyTooltip: symuluje starszy klient, którego setTooltip nie zwraca handle.
+function createMockApi(opts: { legacyTooltip?: boolean } = {}) {
   const listeners = new Map<string, Set<(data: unknown) => void>>();
   const triggers: { pattern: RegExp; callback: (line: { text: string }) => void; tag?: string }[] = [];
   const aliases: { id: string; pattern: RegExp; callback: () => boolean }[] = [];
@@ -115,6 +116,7 @@ function createMockApi() {
       },
       setTooltip: (element: Element, card: unknown) => {
         tooltips.push({ element, card });
+        if (opts.legacyTooltip) return undefined;
         return { update: (c: unknown) => { tooltips[tooltips.length - 1].card = c; }, remove: () => undefined };
       },
       registerPersistentPopup: async (cfg: { id: string }) => {
@@ -137,8 +139,8 @@ function createMockApi() {
   }, footer, widget, tooltips, popup, menuEntries };
 }
 
-async function setup(startMs = 0) {
-  const mock = createMockApi();
+async function setup(startMs = 0, opts: { legacyTooltip?: boolean } = {}) {
+  const mock = createMockApi(opts);
   const clock = new ManualClock(startMs);
   const info = await init(mock.api, { clock });
   return { ...mock, clock, info };
@@ -146,8 +148,8 @@ async function setup(startMs = 0) {
 
 test("integracja: metadane pluginu", async () => {
   const { info } = await setup();
-  assert.equal(info.name, "ArkBieg — Adaptacyjny System Wspomagania Biegu");
-  assert.equal(info.version, "1.0.0");
+  assert.equal(info.name, "ArkBieg");
+  assert.equal(info.version, "1.0.1");
 });
 
 test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
@@ -210,4 +212,13 @@ test("integracja: destroy zdejmuje nasluchy, triggery i aliasy", async () => {
 test("integracja: brak wysyłki komend do gry — atrap nie ma command", async () => {
   const mock = createMockApi();
   assert.equal("command" in mock.api, false);
+});
+
+test("integracja: stary klient bez tooltipu update nie blokuje odswiezania", async () => {
+  const { api, footer, widget } = await setup(0, { legacyTooltip: true });
+  (api as any).events.emit("gmcp.char.state", { fatigue: 5 });
+  (api as any).events.emit("gmcp.char.state", { fatigue: 6 });
+  const val = footer.element?.querySelector(".chip__val");
+  assert.ok(val?.textContent?.startsWith("▲ wyczerpany (6/9)")); // chip dziala
+  assert.ok((widget.element?.textContent ?? "").length > 0); // widzet dziala
 });

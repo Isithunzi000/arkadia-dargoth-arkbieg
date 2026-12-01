@@ -52,20 +52,35 @@ const RISE_MOTION: Prediction = {
   secToBlock: 70_000,
 };
 
-test("widzet: pusty element gdy brak historii", () => {
+test("widzet: wylaczony - element oprozniony (klient ukrywa plate)", () => {
   const w = new WidgetView();
   w.update(
-    { level: 3, trend: "stable", prediction: { kind: "none" }, history: [] },
+    { visible: false, level: 3, trend: "stable", prediction: { kind: "none" }, history: [{ t: NOW, level: 3 }] },
     NOW,
   );
+  assert.equal(w.element.childNodes.length, 0);
   assert.equal(w.element.textContent, "");
+});
+
+test("widzet: wlaczony bez historii pokazuje stan i pusty tor", () => {
+  const w = new WidgetView();
+  w.update(
+    { visible: true, level: 0, trend: "stable", prediction: { kind: "none" }, history: [] },
+    NOW,
+  );
+  const head = w.element.querySelector(".arkbieg-widget__head");
+  assert.equal(head?.textContent, "w pełni wypoczęty (0/9)");
+  const segs = w.element.querySelectorAll(".arkbieg-seg");
+  assert.equal(segs.length, 60);
+  const last = segs[segs.length - 1] as HTMLElement;
+  assert.equal(last.style.opacity, "0.15"); // tor bez danych
 });
 
 test("widzet: naglowek z poziomem i predykcja", () => {
   const w = new WidgetView();
   w.update(
     {
-      level: 7, trend: "rising", prediction: RISE_MOTION,
+      visible: true, level: 7, trend: "rising", prediction: RISE_MOTION,
       history: [{ t: NOW, level: 7 }],
     },
     NOW,
@@ -81,7 +96,7 @@ test("widzet: 60 segmentow z kolorami ze skali", () => {
   const w = new WidgetView();
   w.update(
     {
-      level: 7, trend: "rising", prediction: RISE_MOTION,
+      visible: true, level: 7, trend: "rising", prediction: RISE_MOTION,
       history: [{ t: NOW, level: 7 }],
     },
     NOW,
@@ -97,7 +112,7 @@ test("widzet: hover segmentu pokazuje poziom i godzine", () => {
   const t = NOW - 5000;
   w.update(
     {
-      level: 7, trend: "rising", prediction: RISE_MOTION,
+      visible: true, level: 7, trend: "rising", prediction: RISE_MOTION,
       history: [{ t, level: 7 }],
     },
     NOW,
@@ -112,12 +127,14 @@ test("widzet: hover segmentu pokazuje poziom i godzine", () => {
   assert.ok(last.title.includes(`${hh}:${mm}:${ss}`));
 });
 
-test("widzet: segment bez danych - bez koloru", () => {
+test("widzet: segment bez danych - tor z gestej mgly, bez koloru skali", () => {
   const w = new WidgetView();
   w.update(
-    { level: 7, trend: "rising", prediction: RISE_MOTION, history: [] },
+    { visible: true, level: 7, trend: "rising", prediction: RISE_MOTION, history: [] },
     NOW,
   );
-  // pusty = ukryty
-  assert.equal(w.element.textContent, "");
+  const segs = w.element.querySelectorAll(".arkbieg-seg");
+  const first = segs[0] as HTMLElement;
+  assert.equal(first.style.background, "var(--popup-text)"); // tor, nie kolor skali
+  assert.equal(first.style.opacity, "0.15");
 });
