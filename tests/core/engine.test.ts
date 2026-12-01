@@ -45,7 +45,7 @@ test("tryb: kolejny ruch od razu wraca do trybu ruchowego", () => {
   assert.equal(engine.workMode(), "motion");
 });
 
-test("trend: wzrost w oknie wygładzania", () => {
+test("trend: wzrost w oknie wygladzania", () => {
   const { clock, engine } = setup();
   engine.setLevel(3);
   clock.advance(10_000);
@@ -53,7 +53,7 @@ test("trend: wzrost w oknie wygładzania", () => {
   assert.equal(engine.trend(), "rising");
 });
 
-test("trend: spadek w oknie wygładzania", () => {
+test("trend: spadek w oknie wygladzania", () => {
   const { clock, engine } = setup();
   engine.setLevel(6);
   clock.advance(10_000);
@@ -71,7 +71,7 @@ test("trend: oscylacja progu w oknie daje trend stabilny", () => {
   assert.equal(engine.trend(), "stable");
 });
 
-test("trend: zdarzenia sprzed okna wygładzania nie licza sie", () => {
+test("trend: zdarzenia sprzed okna wygladzania nie licza sie", () => {
   const { clock, engine } = setup();
   engine.setLevel(2);
   clock.advance(60_000); // poza okno 45 s
@@ -90,7 +90,7 @@ test("regeneracja: zmierzone tempo spadku ~s na poziom", () => {
   assert.equal(engine.trend(), "falling");
 });
 
-test("wzrost stacjonarny: zmierzone s/poziom z ticków", () => {
+test("wzrost stacjonarny: zmierzone s/poziom z tickow", () => {
   const { clock, engine } = setup();
   engine.setLevel(2);
   clock.advance(40_000);
@@ -100,7 +100,7 @@ test("wzrost stacjonarny: zmierzone s/poziom z ticków", () => {
   assert.equal(engine.risingSecondsPerLevel(), 40_000);
 });
 
-test("ruch: tempo wzrostu na lokacje z licznika ruchów", () => {
+test("ruch: tempo wzrostu na lokacje z licznika ruchow", () => {
   const { engine } = setup();
   engine.setLevel(2);
   for (let i = 0; i < 10; i++) engine.noteMapMove();
@@ -142,7 +142,7 @@ test("statystyki: histogram czasu na poziomach", () => {
   assert.equal(s.timeOnLevelMs[5], 20_000);
 });
 
-test("statystyki: rozdział czasu ruch/bezruch z histerezy", () => {
+test("statystyki: rozdzial czasu ruch/bezruch z histerezy", () => {
   const { clock, engine } = setup();
   engine.noteMapMove();
   clock.advance(10_000); // ruch (w oknie histerezy)
@@ -152,7 +152,7 @@ test("statystyki: rozdział czasu ruch/bezruch z histerezy", () => {
   assert.equal(s.stationaryMs, 10_000);
 });
 
-test("parametry okien przez getter reagują na zmianę ustawień", () => {
+test("parametry okien przez getter reaguja na zmiane ustawien", () => {
   const clock = new ManualClock(0);
   let histMs = 20_000;
   let smoothMs = 45_000;
@@ -173,7 +173,7 @@ test("parametry okien przez getter reagują na zmianę ustawień", () => {
   assert.equal(engine.trend(), "stable"); // t=15 s poza oknem 5 s — jeden odczyt
 });
 
-test("reset: zmiana postaci czyści stan sesji", () => {
+test("reset: zmiana postaci czysci stan sesji", () => {
   const { engine } = setup();
   engine.setLevel(7);
   engine.noteMapMove();
@@ -211,7 +211,7 @@ test("trend: w ruchu liczy sie od startu biegu, nie z okresu odpoczynku", () => 
   assert.equal(engine.trend(), "rising");
 });
 
-test("trend: pierwszy wzrost po długim bezruchu bez zdarzeń w oknie", () => {
+test("trend: pierwszy wzrost po dlugim bezruchu bez zdarzen w oknie", () => {
   const { clock, engine } = setup();
   engine.setLevel(3); // t=0 — jedyne zdarzenie przez minutę
   clock.advance(60_000); // t=60 s
@@ -223,7 +223,7 @@ test("trend: pierwszy wzrost po długim bezruchu bez zdarzeń w oknie", () => {
   assert.equal(engine.trend(), "rising");
 });
 
-test("trend: w bezruchu nadal uśrednia w oknie czasowym", () => {
+test("trend: w bezruchu nadal usrednia w oknie czasowym", () => {
   const { clock, engine } = setup();
   engine.setLevel(6);
   clock.advance(10_000);
@@ -231,7 +231,7 @@ test("trend: w bezruchu nadal uśrednia w oknie czasowym", () => {
   assert.equal(engine.trend(), "falling"); // bez zmian względem dotychczasowej reguły
 });
 
-test("regeneracja: odczyt sprzed 50 s wlicza się przy oknie pomiaru 60 s", () => {
+test("regeneracja: odczyt sprzed 50 s wlicza sie przy oknie pomiaru 60 s", () => {
   const clock = new ManualClock(0);
   const engine = new FatigueEngine({
     clock,
@@ -248,7 +248,7 @@ test("regeneracja: odczyt sprzed 50 s wlicza się przy oknie pomiaru 60 s", () =
   assert.equal(engine.recoverySecondsPerLevel(), 30_000);
 });
 
-test("regeneracja: bez okna pomiaru zachowuje się jak dotychczas", () => {
+test("regeneracja: bez okna pomiaru zachowuje sie jak dotychczas", () => {
   const { clock, engine } = setup(); // bez recoveryMs — zgodność wsteczna
   engine.setLevel(6);
   clock.advance(10_000);
@@ -261,7 +261,7 @@ test("regeneracja: bez okna pomiaru zachowuje się jak dotychczas", () => {
 // --- uśrednianie automatyczne: okno = clamp(4 x mediana odstepow tickow
 // z 120 s, podloga 45 s ruch / 60 s regeneracja, sufit 120 s); rzutowania
 // typ WindowSetting: "auto" albo liczba milisekund.
-test("auto: szybkie zmiany — podłoga okna odcina stare pary", () => {
+test("auto: szybkie zmiany - podloga okna odcina stare pary", () => {
   const clock = new ManualClock(0);
   const engine = new FatigueEngine({
     clock,
@@ -280,7 +280,7 @@ test("auto: szybkie zmiany — podłoga okna odcina stare pary", () => {
   assert.equal(engine.recoverySecondsPerLevel(), null);
 });
 
-test("auto: sufit 120 s — starsze pary nie wliczają się", () => {
+test("auto: sufit 120 s - starsze pary nie wliczaja sie", () => {
   const clock = new ManualClock(0);
   const engine = new FatigueEngine({
     clock,
@@ -298,7 +298,7 @@ test("auto: sufit 120 s — starsze pary nie wliczają się", () => {
   assert.equal(engine.recoverySecondsPerLevel(), 60_000);
 });
 
-test("auto: trend w bezruchu liczy się w oknie 4x mediana odstępów", () => {
+test("auto: trend w bezruchu liczy sie w oknie 4x mediana odstepow", () => {
   const clock = new ManualClock(0);
   const engine = new FatigueEngine({
     clock,
@@ -316,7 +316,7 @@ test("auto: trend w bezruchu liczy się w oknie 4x mediana odstępów", () => {
   assert.equal(engine.trend(), "falling");
 });
 
-test("auto: getter funkcyjny działa jak wartość prosta", () => {
+test("auto: getter funkcyjny dziala jak wartosc prosta", () => {
   const clock = new ManualClock(0);
   const engine = new FatigueEngine({
     clock,

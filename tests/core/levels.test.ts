@@ -48,7 +48,7 @@ test("levelFromAscii: mapuje komunikat serwera na poziom", () => {
   assert.equal(levelFromAscii("calkowicie wycienczony"), 9);
 });
 
-test("levelFromAscii: nie zgaduje — nieznany wzorzec daje null", () => {
+test("levelFromAscii: nie zgaduje - nieznany wzorzec daje null", () => {
   assert.equal(levelFromAscii("bardzo zmeczony"), null);
   assert.equal(levelFromAscii(""), null);
   assert.equal(levelFromAscii("zmęczony"), null);

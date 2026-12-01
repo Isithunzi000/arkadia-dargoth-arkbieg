@@ -68,12 +68,12 @@ test("clamp: okno pomiaru regeneracji zaciskane do 30-120 s", () => {
   assert.equal(nan.recoveryMs, DEFAULT_SETTINGS.recoveryMs);
 });
 
-test("domyslne: okna uśredniania automatyczne", () => {
+test("domyslne: okna usredniania automatyczne", () => {
   assert.equal(DEFAULT_SETTINGS.smoothMs, "auto");
   assert.equal(DEFAULT_SETTINGS.recoveryMs, "auto");
 });
 
-test("clamp: auto przechodzi, śmieć zastępowany auto, liczby zaciskane", () => {
+test("clamp: auto przechodzi, smiec zastepowany auto, liczby zaciskane", () => {
   const s = clampSettings({ smoothMs: "auto", recoveryMs: 45_000 });
   assert.equal(s.smoothMs, "auto");
   assert.equal(s.recoveryMs, 45_000);

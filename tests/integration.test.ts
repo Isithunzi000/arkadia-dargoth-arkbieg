@@ -184,7 +184,7 @@ test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
   assert.ok(val?.textContent?.includes("(3/9)"));
 });
 
-test("integracja: pelny scenariusz sesji — ruch, tempo, wzrost, blokada", async () => {
+test("integracja: pelny scenariusz sesji - ruch, tempo, wzrost, blokada", async () => {
   const { api, footer, clock, widget, popup } = await setup();
   const room = (x: number) => ({ map: { x, y: 0, z: 0 } });
   // kroki potwierdzane zmiana lokacji — tempo z odstepow mapMove
@@ -234,7 +234,7 @@ test("integracja: wpis w menu klienta", async () => {
   assert.ok(menuEntries.includes("ArkBieg"));
 });
 
-test("integracja: domyslny rozmiar okna mieści ustawienia bez przewijania", async () => {
+test("integracja: domyslny rozmiar okna miesci ustawienia bez przewijania", async () => {
   const { popup } = await setup();
   const w = popup.cfg?.initialWidth;
   const h = popup.cfg?.initialHeight;
@@ -258,7 +258,7 @@ test("integracja: destroy zdejmuje nasluchy, triggery i aliasy", async () => {
   assert.equal((api as any).aliases.count(), 0);
 });
 
-test("integracja: brak wysyłki komend do gry — atrap nie ma command", async () => {
+test("integracja: brak wysylki komend do gry - atrap nie ma command", async () => {
   const mock = createMockApi();
   assert.equal("command" in mock.api, false);
 });

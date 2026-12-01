@@ -37,7 +37,7 @@ test("tempo: brak pary ruchow w oknie daje null (nie zgaduje)", () => {
   assert.equal(p.windowStats(), null);
 });
 
-test("tempo: limit probek — najstarsze odpadaja", () => {
+test("tempo: limit probek - najstarsze odpadaja", () => {
   const clock = new ManualClock(0);
   const p = new PaceTracker(() => clock.now(), { maxSamples: 5 });
   for (let i = 0; i < 7; i++) {
@@ -48,7 +48,7 @@ test("tempo: limit probek — najstarsze odpadaja", () => {
   assert.equal(p.secondsPerLocation(), 1);
 });
 
-test("tempo: statystyki dla zakladki — mediana i liczba odstepow", () => {
+test("tempo: statystyki dla zakladki - mediana i liczba odstepow", () => {
   const clock = new ManualClock(0);
   const p = new PaceTracker(() => clock.now());
   p.noteMove();
@@ -60,7 +60,7 @@ test("tempo: statystyki dla zakladki — mediana i liczba odstepow", () => {
   assert.deepEqual(stats, { medianSeconds: 5, samples: 2 });
 });
 
-test("tempo: reset czyści zgromadzone ruchy", () => {
+test("tempo: reset czysci zgromadzone ruchy", () => {
   const clock = new ManualClock(0);
   const p = new PaceTracker(() => clock.now());
   p.noteMove();

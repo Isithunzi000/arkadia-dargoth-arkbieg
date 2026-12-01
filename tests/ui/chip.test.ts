@@ -136,7 +136,7 @@ test("chip: powrot ze spoczynku pokazuje element z powrotem", () => {
   assert.ok(view.element.textContent !== "");
 });
 
-test("chip: niski poziom — pasek w success-light niezaleznie od trendu", () => {
+test("chip: niski poziom - pasek w success-light niezaleznie od trendu", () => {
   const view = new ChipView(() => undefined);
   view.update({
     level: 3, trend: "stable", mode: "motion",

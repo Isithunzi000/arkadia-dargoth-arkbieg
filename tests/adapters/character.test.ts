@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createCharacterAdapter } from "../../src/arkbieg/adapters/character.js";
 import { createMockCharacter, createRecorder } from "./helpers.js";
 
-test("postac: zmiana postaci zeruje stan (pamięć operacyjna)", () => {
+test("postac: zmiana postaci zeruje stan (pamiec operacyjna)", () => {
   const character = createMockCharacter();
   const recorder = createRecorder<[]>();
   createCharacterAdapter(character, recorder.fn);
@@ -12,7 +12,7 @@ test("postac: zmiana postaci zeruje stan (pamięć operacyjna)", () => {
   assert.equal(recorder.calls.length, 2);
 });
 
-test("postac: zmiana na null (wylogowanie) też zeruje", () => {
+test("postac: zmiana na null (wylogowanie) tez zeruje", () => {
   const character = createMockCharacter();
   const recorder = createRecorder<[]>();
   createCharacterAdapter(character, recorder.fn);

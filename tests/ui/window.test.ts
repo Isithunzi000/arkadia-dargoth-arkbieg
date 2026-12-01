@@ -80,7 +80,7 @@ test("okno: wartosci krokowe renderowane z jednostkami", () => {
   assert.deepEqual(vals, ["6/9", "20 s", "auto", "auto"]);
 });
 
-test("okno: przełączanie zakładek", () => {
+test("okno: przelaczanie zakladek", () => {
   const { win } = setup();
   const tabs = Array.from(win.element.querySelectorAll(".dialog-tabs [role='tab']"));
   (tabs[1] as HTMLElement).click();
@@ -89,7 +89,7 @@ test("okno: przełączanie zakładek", () => {
   assert.equal(win.currentTab, "settings");
 });
 
-test("okno: strzalki krokowe zmieniaja wartosc i wołają callback", () => {
+test("okno: strzalki krokowe zmieniaja wartosc i wolaja callback", () => {
   const { win, changed } = setup();
   const row = win.element.querySelectorAll(".arkbieg-row")[0];
   const right = row.querySelector("[data-dir='+']") as HTMLElement;
@@ -243,7 +243,7 @@ test("okno: czwarty wiersz krokowy z domyslnym automatycznym pomiarem", () => {
   assert.deepEqual(vals, ["6/9", "20 s", "auto", "auto"]);
 });
 
-test("okno: stepper automatycznego okna — cykl auto -> min -> ... -> max -> auto", () => {
+test("okno: stepper automatycznego okna - cykl auto -> min -> ... -> max -> auto", () => {
   const { win, changed } = setup();
   const row = win.element.querySelectorAll(".arkbieg-row")[2]; // uśrednianie w bezruchu
   const right = row.querySelector("[data-dir='+']") as HTMLElement;

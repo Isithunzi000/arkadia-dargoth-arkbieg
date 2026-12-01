@@ -49,7 +49,7 @@ test("tooltip: regeneracja jako wiersz licznika", () => {
   assert.equal(rows[1].content, "za ~50 s");
 });
 
-test("tooltip: spadek bez tempa regeneracji — tylko zmeczenie", () => {
+test("tooltip: spadek bez tempa regeneracji - tylko zmeczenie", () => {
   const t = buildTooltip({
     level: 5, trend: "falling",
     prediction: { kind: "recovery", secToFull: null },
