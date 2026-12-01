@@ -12,6 +12,8 @@ test("domyslne: wartosci wg dokumentacji badan", () => {
   assert.equal(DEFAULT_SETTINGS.histMs, 20_000);
   assert.equal(DEFAULT_SETTINGS.smoothMs, 45_000);
   assert.equal(DEFAULT_SETTINGS.paceSamples, 60);
+  assert.equal(DEFAULT_SETTINGS.showWidget, true);
+  assert.equal(DEFAULT_SETTINGS.hideChipAtRest, true);
 });
 
 test("domyslne: zakresy zgodne z ustaleniami", () => {
@@ -43,6 +45,12 @@ test("clamp: niepoprawne typy i NaN zastepowane domyslnymi", () => {
     smoothMs: undefined,
   });
   assert.deepEqual(s, DEFAULT_SETTINGS);
+});
+
+test("clamp: checkboxy - tylko boolean przechodzi", () => {
+  const s = clampSettings({ showWidget: false, hideChipAtRest: "tak" });
+  assert.equal(s.showWidget, false);
+  assert.equal(s.hideChipAtRest, DEFAULT_SETTINGS.hideChipAtRest);
 });
 
 test("clamp: pusty obiekt daje komplet domyslny", () => {
