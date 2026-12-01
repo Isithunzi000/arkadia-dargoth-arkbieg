@@ -1,7 +1,7 @@
 import type { Trend } from "../core/engine.js";
 import type { Prediction } from "../core/prediction.js";
 import { trendBand } from "../core/levels.js";
-import { levelLabel, predictionText } from "./format.js";
+import { directionMark, levelLabel, predictionText } from "./format.js";
 
 export interface HistoryPoint {
   t: number;
@@ -95,12 +95,14 @@ export class WidgetView {
   }
 
   update(state: WidgetState, now: number): void {
-    // nagłówek własny widżetu: nazwa poziomu i słowna predykcja
-    // (stopka ma ikonę, pasek i licznik — widżet niesie nazwę w nagłówku)
+    // nagłówek w tej samej konwencji co stopka: kierunek, nazwa poziomu
+    // i słowna predykcja do ekstremum (stopka ma dodatkowo ikonę i pasek,
+    // widżet niesie historię w histogramie)
     const tail = predictionText(state.prediction);
+    const head = levelLabel(state.level);
     this.head.textContent = tail
-      ? `${levelLabel(state.level)} · ${tail}`
-      : levelLabel(state.level);
+      ? `${directionMark(state.trend)} ${head} · ${tail}`
+      : `${directionMark(state.trend)} ${head}`;
 
     this.bar.textContent = "";
     for (const seg of buildSegments(state.history, now)) {

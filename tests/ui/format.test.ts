@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   levelLabel,
   trendArrow,
+  directionMark,
   formatDuration,
   predictionText,
   chipText,
@@ -27,6 +28,12 @@ test("trend: strzalki tylko przy kierunku", () => {
   assert.equal(trendArrow("stable"), "");
 });
 
+test("kierunek: strzalki i kropka dla bez zmian", () => {
+  assert.equal(directionMark("rising"), "▲");
+  assert.equal(directionMark("falling"), "▼");
+  assert.equal(directionMark("stable"), "•");
+});
+
 test("czas: sekundy i minuty z tylda", () => {
   assert.equal(formatDuration(40_000), "~40 s");
   assert.equal(formatDuration(65_000), "~65 s");
@@ -35,64 +42,43 @@ test("czas: sekundy i minuty z tylda", () => {
   assert.equal(formatDuration(900_000), "~15 min");
 });
 
-test("predykcja: ruchowy wariant z lokacjami i czasem", () => {
-  const p: Prediction = {
-    kind: "rise-motion",
-    horizonLevel: 8,
-    horizonLoc: 10,
-    horizonSec: 35_000,
-    locToBlock: 20,
-    secToBlock: 70_000,
-  };
-  assert.equal(predictionText(p), "za ~10 lokacji (~35 s): wycieńczony (8/9)");
+test("predykcja: ruchowy wariant do ekstremum z lokacjami i czasem", () => {
+  const p: Prediction = { kind: "rise-motion", locToBlock: 20, secToBlock: 70_000 };
+  assert.equal(predictionText(p), "za ~20 lokacji ~70 s: całkowicie wycieńczony");
 });
 
-test("predykcja: ruchowy poza zasiegiem - najblizsza zmiana", () => {
-  const p: Prediction = {
-    kind: "rise-motion",
-    horizonLevel: 3,
-    horizonLoc: 50,
-    horizonSec: 200_000,
-    locToBlock: 350,
-    secToBlock: 1_400_000,
-  };
-  assert.equal(predictionText(p), "za ~50 lokacji (~4 min): zmęczony (3/9)");
+test("predykcja: ruchowy wariant w minutach", () => {
+  const p: Prediction = { kind: "rise-motion", locToBlock: 350, secToBlock: 1_400_000 };
+  assert.equal(predictionText(p), "za ~350 lokacji ~24 min: całkowicie wycieńczony");
 });
 
-test("predykcja: bezruch - wylacznie czas", () => {
-  const p: Prediction = { kind: "rise-stationary", nextLevel: 7, secToNext: 40_000 };
-  assert.equal(predictionText(p), "za ~40 s: bardzo wyczerpany (7/9)");
+test("predykcja: bezruch ze wzrostem - wylacznie czas do ekstremum", () => {
+  const p: Prediction = { kind: "rise-stationary", secToBlock: 120_000 };
+  assert.equal(predictionText(p), "za ~2 min: całkowicie wycieńczony");
 });
 
 test("predykcja: regeneracja - licznik do pelnego wypoczecia", () => {
   const p: Prediction = { kind: "recovery", secToFull: 50_000 };
-  assert.equal(predictionText(p), "w pełni wypoczęty za ~50 s");
+  assert.equal(predictionText(p), "za ~50 s: w pełni wypoczęty");
 });
 
 test("predykcja: brak danych - pusty tekst", () => {
   assert.equal(predictionText({ kind: "none" }), "");
 });
 
-test("chip: ruch z predykcja", () => {
-  const p: Prediction = {
-    kind: "rise-motion",
-    horizonLevel: 8,
-    horizonLoc: 12,
-    horizonSec: 40_000,
-    locToBlock: 20,
-    secToBlock: 70_000,
-  };
+test("chip: ruch z predykcja do ekstremum", () => {
+  const p: Prediction = { kind: "rise-motion", locToBlock: 20, secToBlock: 70_000 };
   assert.equal(
     chipText({ level: 7, prediction: p }),
-    "(7/9) · za ~12 lokacji (~40 s): wycieńczony (8/9)",
+    "(7/9) · za ~20 lokacji ~70 s: całkowicie wycieńczony",
   );
 });
 
-test("chip: bezruch - tylko czas", () => {
-  const p: Prediction = { kind: "rise-stationary", nextLevel: 7, secToNext: 40_000 };
+test("chip: bezruch ze wzrostem - tylko czas", () => {
+  const p: Prediction = { kind: "rise-stationary", secToBlock: 120_000 };
   assert.equal(
     chipText({ level: 6, prediction: p }),
-    "(6/9) · za ~40 s: bardzo wyczerpany (7/9)",
+    "(6/9) · za ~2 min: całkowicie wycieńczony",
   );
 });
 
@@ -100,7 +86,7 @@ test("chip: regeneracja", () => {
   const p: Prediction = { kind: "recovery", secToFull: 50_000 };
   assert.equal(
     chipText({ level: 5, prediction: p }),
-    "(5/9) · w pełni wypoczęty za ~50 s",
+    "(5/9) · za ~50 s: w pełni wypoczęty",
   );
 });
 

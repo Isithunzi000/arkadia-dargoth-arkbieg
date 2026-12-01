@@ -186,6 +186,38 @@ test("reset: zmiana postaci czyści stan sesji", () => {
   assert.equal(engine.trend(), "stable");
 });
 
+test("czas zmiany: przed pierwszym odczytem brak punktu odniesienia", () => {
+  const { engine } = setup();
+  assert.equal(engine.lastLevelChangeMs(), null);
+});
+
+test("czas zmiany: pierwszy odczyt daje punkt odniesienia, powtorzenie go nie przesuwa", () => {
+  const { clock, engine } = setup();
+  engine.setLevel(3); // t=0
+  assert.equal(engine.lastLevelChangeMs(), 0);
+  clock.advance(5000);
+  engine.setLevel(3); // ta sama wartosc — bez zmiany
+  assert.equal(engine.lastLevelChangeMs(), 0);
+});
+
+test("czas zmiany: kolejne zmiany poziomu aktualizuja punkt odniesienia", () => {
+  const { clock, engine } = setup();
+  engine.setLevel(3);
+  clock.advance(10_000);
+  engine.setLevel(5); // t=10 s
+  assert.equal(engine.lastLevelChangeMs(), 10_000);
+  clock.advance(7000);
+  engine.setLevel(2); // t=17 s
+  assert.equal(engine.lastLevelChangeMs(), 17_000);
+});
+
+test("czas zmiany: reset czysci punkt odniesienia", () => {
+  const { engine } = setup();
+  engine.setLevel(3);
+  engine.reset();
+  assert.equal(engine.lastLevelChangeMs(), null);
+});
+
 test("trend: w ruchu liczy sie od startu biegu, nie z okresu odpoczynku", () => {
   const { clock, engine } = setup(); // histMs 20 s, smoothMs 45 s
   // stojąca regeneracja 5 -> 2 przez 30 s

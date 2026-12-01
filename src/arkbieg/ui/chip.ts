@@ -1,4 +1,4 @@
-import { chipText, chipTone, type ChipTone } from "./format.js";
+import { chipText, chipTone, directionMark, type ChipTone } from "./format.js";
 import type { Trend, WorkMode } from "../core/engine.js";
 import type { Prediction } from "../core/prediction.js";
 
@@ -25,6 +25,7 @@ export class ChipView {
   readonly element: HTMLSpanElement;
   private readonly fill: HTMLSpanElement;
   private readonly val: HTMLSpanElement;
+  private readonly dir: HTMLSpanElement;
   private lastTone: ChipTone = "ok";
 
   constructor(onOpen: () => void) {
@@ -34,6 +35,10 @@ export class ChipView {
     const ico = document.createElement("span");
     ico.className = "chip__ico";
     ico.textContent = "💤";
+
+    // kierunek zmęczenia: strzałki przy zmianie, kropka przy braku
+    this.dir = document.createElement("span");
+    this.dir.className = "arkbieg-chip__dir";
 
     // graficzna reprezentacja zmęczenia: tor + wypełnienie = poziom/9
     const bar = document.createElement("span");
@@ -59,6 +64,7 @@ export class ChipView {
     text.appendChild(this.val);
 
     this.element.appendChild(ico);
+    this.element.appendChild(this.dir);
     this.element.appendChild(bar);
     this.element.appendChild(text);
     this.element.addEventListener("click", onOpen);
@@ -78,10 +84,12 @@ export class ChipView {
       // calkowite ukrycie — bez pustej ramki w stopce
       this.element.style.display = "none";
       this.val.textContent = "";
+      this.dir.textContent = "";
       return;
     }
     this.element.style.display = "";
 
+    this.dir.textContent = directionMark(state.trend);
     this.val.textContent = chipText(state);
 
     const pct = Math.round((Math.min(9, Math.max(0, state.level)) / 9) * 100);

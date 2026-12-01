@@ -43,30 +43,23 @@ test("pasek: brak punktow - wszystkie segmenty puste", () => {
   assert.ok(segs.every((s) => s.level === null));
 });
 
-const RISE_MOTION: Prediction = {
-  kind: "rise-motion",
-  horizonLevel: 8,
-  horizonLoc: 12,
-  horizonSec: 40_000,
-  locToBlock: 20,
-  secToBlock: 70_000,
-};
+const RISE_MOTION: Prediction = { kind: "rise-motion", locToBlock: 20, secToBlock: 70_000 };
 
-test("widzet: bez historii pokazuje stan i pusty tor", () => {
+test("widzet: bez historii pokazuje kierunek, stan i pusty tor", () => {
   const w = new WidgetView();
   w.update(
     { level: 0, trend: "stable", prediction: { kind: "none" }, history: [] },
     NOW,
   );
   const head = w.element.querySelector(".arkbieg-widget__head");
-  assert.equal(head?.textContent, "w pełni wypoczęty (0/9)");
+  assert.equal(head?.textContent, "• w pełni wypoczęty (0/9)");
   const segs = w.element.querySelectorAll(".arkbieg-seg");
   assert.equal(segs.length, 60);
   const last = segs[segs.length - 1] as HTMLElement;
   assert.equal(last.style.opacity, "0.15"); // tor bez danych
 });
 
-test("widzet: naglowek z poziomem i predykcja", () => {
+test("widzet: naglowek z kierunkiem, poziomem i predykcja do ekstremum", () => {
   const w = new WidgetView();
   w.update(
     {
@@ -78,7 +71,7 @@ test("widzet: naglowek z poziomem i predykcja", () => {
   const head = w.element.querySelector(".arkbieg-widget__head");
   assert.equal(
     head?.textContent,
-    "bardzo wyczerpany (7/9) · za ~12 lokacji (~40 s): wycieńczony (8/9)",
+    "▲ bardzo wyczerpany (7/9) · za ~20 lokacji ~70 s: całkowicie wycieńczony",
   );
 });
 

@@ -126,18 +126,19 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
   }
 
   function computePrediction(): Prediction {
-    return predict(
-      {
-        level: engine.level,
-        trend: engine.trend(),
-        mode: engine.workMode(),
-        levelsPerLoc: engine.motionLevelsPerLocation(),
-        secPerLoc: tracker.secondsPerLocation() ?? savedPaceSeconds(),
-        riseSecPerLevel: engine.risingSecondsPerLevel(),
-        recoverySecPerLevel: engine.recoverySecondsPerLevel(),
-      },
-      { horizonLoc: settings.horizonLoc },
-    );
+    // odliczanie od ostatniej zmiany poziomu — czas tyka co sekundę
+    // mimo że tempo nie zmienia się między tickami gry
+    const anchor = engine.lastLevelChangeMs();
+    return predict({
+      level: engine.level,
+      trend: engine.trend(),
+      mode: engine.workMode(),
+      levelsPerLoc: engine.motionLevelsPerLocation(),
+      secPerLoc: tracker.secondsPerLocation() ?? savedPaceSeconds(),
+      riseSecPerLevel: engine.risingSecondsPerLevel(),
+      recoverySecPerLevel: engine.recoverySecondsPerLevel(),
+      sinceChangeMs: anchor !== null ? clock.now() - anchor : null,
+    });
   }
 
   function trimHistory(): void {

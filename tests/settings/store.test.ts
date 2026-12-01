@@ -28,7 +28,7 @@ test("magazyn: zapis i odczyt ustawien per postac", () => {
   storeA.save({ ...DEFAULT_SETTINGS, warningLevel: 8 });
   const loaded = storeA.load();
   assert.equal(loaded.warningLevel, 8);
-  assert.equal(loaded.horizonLoc, 10);
+  assert.equal(loaded.histMs, DEFAULT_SETTINGS.histMs);
 });
 
 test("magazyn: postacie nie widza cudzych ustawien", () => {
@@ -58,7 +58,6 @@ test("magazyn: odczyt zaciska recznie zapisane zle wartosci", () => {
   a.raw.set("settings", { warningLevel: 99, horizonLoc: "zepsute", histMs: 20_000 });
   const loaded = new SettingsStore(a.store).load();
   assert.equal(loaded.warningLevel, 8);
-  assert.equal(loaded.horizonLoc, DEFAULT_SETTINGS.horizonLoc);
   assert.equal(loaded.histMs, 20_000);
 });
 

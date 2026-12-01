@@ -80,12 +80,16 @@ Analiza 576 sesji (ruch.tsv + surowe logi):
   tempa kroku (delta czasu między lokacjami). Predykcja NIE może
   zakładać stałego kosztu „na lokację" — koszt jest obserwowany
   empirycznie z samego strumienia zmęczenia.
-- **Tryby predykcji (decyzja 2026-12-01):** jednostka predykcji
-  podąża za nośnikiem kosztu. Postać nieruchoma + wzrost → predykcja
-  wyłącznie czasowa („za ~40 s: ..."). Postać w ruchu + wzrost →
-  predykcja ruchowa jako główna („za ~12 lok: ..."), czas wyprowadzany
-  z niej (lokacje × tempo). Spadek poziomu → licznik regeneracji
-  czasowy, ruch bez znaczenia. Przełączanie trybu z histerezą (stan
+- **Tryby predykcji (decyzja 2026-12-01, doprecyzowana 2026-12-02):**
+  predykcja zawsze prowadzi do ekstremum: wzrost → „całkowicie
+  wycieńczony" (9/9), spadek → „w pełni wypoczęty" (0/9); bez
+  prognozowania następnego stanu. Jednostka predykcji podąża za
+  nośnikiem kosztu. Postać nieruchoma + wzrost → predykcja wyłącznie
+  czasowa („za ~40 s: całkowicie wycieńczony"). Postać w ruchu + wzrost
+  → predykcja ruchowa („za ~12 lokacji ~40 s: całkowicie wycieńczony"),
+  czas wyprowadzany z niej (lokacje × tempo). Spadek poziomu → licznik
+  regeneracji czasowy, ruch bez znaczenia. Czas odliczany od ostatniej
+  zmiany poziomu, tyka co sekundę (clamp dolny 1 s). Przełączanie trybu z histerezą (stan
   ruchu z okna od ostatniego `mapMove`), inaczej
   chip skacze między trybami przy chwilowym postoju. W trybie
   stacjonarnym ticki są impulsowe (rundy walki) — wygładzanie w oknie

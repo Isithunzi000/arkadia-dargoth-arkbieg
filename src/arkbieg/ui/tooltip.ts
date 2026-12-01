@@ -51,21 +51,13 @@ export function buildTooltip(state: TooltipState): TooltipCard {
   const p = state.prediction;
   if (p.kind === "rise-motion") {
     rows.push({
-      label: `Za ~${p.horizonLoc} lokacji (~${formatDuration(p.horizonSec).slice(1)})`,
-      content: levelLabel(p.horizonLevel),
+      label: `Za ~${p.locToBlock} lokacji (~${formatDuration(p.secToBlock).slice(1)})`,
+      content: "całkowicie wycieńczony (9/9)",
     });
-    // wiersz blokady tylko gdy w rozsądnym zasięgu (2× horyzont);
-    // odległa blokada to szum pomiarowy, nie informacja
-    if (p.locToBlock > p.horizonLoc && p.locToBlock <= p.horizonLoc * 2) {
-      rows.push({
-        label: `Za ~${p.locToBlock} lokacji (~${formatDuration(p.secToBlock).slice(1)})`,
-        content: "całkowicie wycieńczony (9/9)",
-      });
-    }
   } else if (p.kind === "rise-stationary") {
     rows.push({
-      label: `Za ${formatDuration(p.secToNext)}`,
-      content: levelLabel(p.nextLevel),
+      label: `Za ${formatDuration(p.secToBlock)}`,
+      content: "całkowicie wycieńczony (9/9)",
     });
   } else if (p.kind === "recovery" && p.secToFull !== null) {
     rows.push({

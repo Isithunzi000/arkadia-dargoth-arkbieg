@@ -18,7 +18,7 @@ export type SetTooltipFn = (
 export type WindowTab = "settings" | "stats";
 
 interface StepRowDef {
-  key: "warningLevel" | "horizonLoc" | "histMs" | "smoothMs" | "recoveryMs";
+  key: "warningLevel" | "histMs" | "smoothMs" | "recoveryMs";
   label: string;
   min: number;
   max: number;
@@ -43,18 +43,6 @@ const STEP_ROWS: StepRowDef[] = [
     hint: "dozwolone: 3–8",
     tooltip:
       "Od tego poziomu wskaźnik w stopce będzie oznaczony na żółto. Aktualny poziom zmęczenia zawsze widać też na znaczniku ZM w stopce klienta.",
-  },
-  {
-    key: "horizonLoc",
-    label: "Zasięg prognozy",
-    min: RANGES.horizonLoc.min,
-    max: RANGES.horizonLoc.max,
-    step: 1,
-    format: (v) => `${v}`,
-    unit: "lokacji",
-    hint: "dozwolone: 1–30",
-    tooltip:
-      "Na ile lokacji naprzód pokazywać, co będzie dalej. Krótszy zasięg — prostszy odczyt, dłuższy — wcześniejsze ostrzeżenie.",
   },
   {
     key: "histMs",

@@ -4,14 +4,7 @@ import assert from "node:assert/strict";
 import { ChipView } from "../../src/arkbieg/ui/chip.js";
 import type { Prediction } from "../../src/arkbieg/core/prediction.js";
 
-const RISE_MOTION: Prediction = {
-  kind: "rise-motion",
-  horizonLevel: 8,
-  horizonLoc: 12,
-  horizonSec: 40_000,
-  locToBlock: 20,
-  secToBlock: 70_000,
-};
+const RISE_MOTION: Prediction = { kind: "rise-motion", locToBlock: 20, secToBlock: 70_000 };
 
 test("chip: struktura z klasami chipow klienta, ikona zmeczenia i pasek", () => {
   const view = new ChipView(() => undefined);
@@ -34,8 +27,38 @@ test("chip: renderuje licznik i slowna predykcje", () => {
   const val = view.element.querySelector(".chip__val");
   assert.equal(
     val?.textContent,
-    "(7/9) · za ~12 lokacji (~40 s): wycieńczony (8/9)",
+    "(7/9) · za ~20 lokacji ~70 s: całkowicie wycieńczony",
   );
+});
+
+test("chip: kierunek obok ikony - strzalki i kropka", () => {
+  const view = new ChipView(() => undefined);
+  view.update({
+    level: 7, trend: "rising", mode: "motion",
+    prediction: RISE_MOTION, warningLevel: 6, hideChipAtRest: true,
+  });
+  const dir = view.element.querySelector(".arkbieg-chip__dir");
+  assert.equal(dir?.textContent, "▲");
+  view.update({
+    level: 7, trend: "falling", mode: "motion",
+    prediction: { kind: "recovery", secToFull: 50_000 }, warningLevel: 6, hideChipAtRest: true,
+  });
+  assert.equal(dir?.textContent, "▼");
+  view.update({
+    level: 7, trend: "stable", mode: "motion",
+    prediction: { kind: "none" }, warningLevel: 6, hideChipAtRest: true,
+  });
+  assert.equal(dir?.textContent, "•");
+});
+
+test("chip: ukrycie czysci tez kierunek", () => {
+  const view = new ChipView(() => undefined);
+  view.update({
+    level: 1, trend: "stable", mode: "stationary",
+    prediction: { kind: "none" }, warningLevel: 6, hideChipAtRest: true,
+  });
+  const dir = view.element.querySelector(".arkbieg-chip__dir");
+  assert.equal(dir?.textContent, "");
 });
 
 test("chip: kolor wartosci zawsze z tokena popup-text", () => {

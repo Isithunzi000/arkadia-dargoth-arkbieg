@@ -15,6 +15,13 @@ export function trendArrow(trend: Trend): string {
   return "";
 }
 
+// Znak kierunku obok wskaźnika: strzałki przy zmianie, kropka przy braku.
+export function directionMark(trend: Trend): string {
+  if (trend === "rising") return "▲";
+  if (trend === "falling") return "▼";
+  return "•";
+}
+
 // "~40 s", "~2 min", "~15 min" — pesymistycznie w górę, z tyldą.
 export function formatDuration(ms: number): string {
   const sec = Math.ceil(ms / 1000);
@@ -24,16 +31,17 @@ export function formatDuration(ms: number): string {
   return `~${Math.ceil(min / 60)} godz`;
 }
 
-// Czas zawsze; lokacje wyłącznie w wariancie ruchowym.
+// Zawsze do ekstremum: wzrost -> całkowite wycięczenie, spadek -> pełne
+// wypoczęcie. Czas zawsze; lokacje wyłącznie w wariancie ruchowym.
 export function predictionText(prediction: Prediction): string {
   switch (prediction.kind) {
     case "rise-motion":
-      return `za ~${prediction.horizonLoc} lokacji (~${formatDuration(prediction.horizonSec).slice(1)}): ${levelLabel(prediction.horizonLevel)}`;
+      return `za ~${prediction.locToBlock} lokacji ${formatDuration(prediction.secToBlock)}: całkowicie wycieńczony`;
     case "rise-stationary":
-      return `za ${formatDuration(prediction.secToNext)}: ${levelLabel(prediction.nextLevel)}`;
+      return `za ${formatDuration(prediction.secToBlock)}: całkowicie wycieńczony`;
     case "recovery":
       if (prediction.secToFull === null) return "regeneracja";
-      return `w pełni wypoczęty za ${formatDuration(prediction.secToFull)}`;
+      return `za ${formatDuration(prediction.secToFull)}: w pełni wypoczęty`;
     default:
       return "";
   }

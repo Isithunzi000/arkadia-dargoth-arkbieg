@@ -8,7 +8,6 @@ import {
 
 test("domyslne: wartosci wg dokumentacji badan", () => {
   assert.equal(DEFAULT_SETTINGS.warningLevel, 6);
-  assert.equal(DEFAULT_SETTINGS.horizonLoc, 10);
   assert.equal(DEFAULT_SETTINGS.histMs, 20_000);
   assert.equal(DEFAULT_SETTINGS.smoothMs, "auto");
   assert.equal(DEFAULT_SETTINGS.paceSamples, 60);
@@ -17,29 +16,26 @@ test("domyslne: wartosci wg dokumentacji badan", () => {
 
 test("domyslne: zakresy zgodne z ustaleniami", () => {
   assert.deepEqual(RANGES.warningLevel, { min: 3, max: 8 });
-  assert.deepEqual(RANGES.horizonLoc, { min: 1, max: 30 });
   assert.deepEqual(RANGES.histMs, { min: 5000, max: 60_000, step: 5000 });
   assert.deepEqual(RANGES.smoothMs, { min: 15_000, max: 120_000, step: 5000 });
 });
 
 test("clamp: wartosci w zakresie przechodza bez zmian", () => {
-  const s = clampSettings({ warningLevel: 4, horizonLoc: 15 });
+  const s = clampSettings({ warningLevel: 4, histMs: 15_000 });
   assert.equal(s.warningLevel, 4);
-  assert.equal(s.horizonLoc, 15);
-  assert.equal(s.histMs, DEFAULT_SETTINGS.histMs);
+  assert.equal(s.histMs, 15_000);
+  assert.equal(s.smoothMs, DEFAULT_SETTINGS.smoothMs);
 });
 
 test("clamp: wartosci spoza zakresu zaciskane", () => {
-  const s = clampSettings({ warningLevel: 1, horizonLoc: 99, histMs: 1 });
+  const s = clampSettings({ warningLevel: 1, histMs: 1 });
   assert.equal(s.warningLevel, 3);
-  assert.equal(s.horizonLoc, 30);
   assert.equal(s.histMs, 5000);
 });
 
 test("clamp: niepoprawne typy i NaN zastepowane domyslnymi", () => {
   const s = clampSettings({
     warningLevel: "wysoki",
-    horizonLoc: NaN,
     histMs: null,
     smoothMs: undefined,
   });

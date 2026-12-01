@@ -24,36 +24,20 @@ test("tooltip: wiersze zmeczenia i tempa gry", () => {
   assert.equal(rows[1].content, "marsz");
 });
 
-test("tooltip: predykcja ruchowa dwa wiersze - nastepny poziom i blokada", () => {
-  const p: Prediction = {
-    kind: "rise-motion",
-    horizonLevel: 8,
-    horizonLoc: 10,
-    horizonSec: 35_000,
-    locToBlock: 14,
-    secToBlock: 50_000,
-  };
+test("tooltip: predykcja ruchowa jeden wiersz do calkowitego wycienczenia", () => {
+  const p: Prediction = { kind: "rise-motion", locToBlock: 14, secToBlock: 50_000 };
   const t = buildTooltip({ level: 7, trend: "rising", paceName: "biegiem", prediction: p });
   const rows = t.rows as { label: string; content: string }[];
-  assert.equal(rows[2].label, "Za ~10 lokacji (~35 s)");
-  assert.equal(rows[2].content, "wycieńczony (8/9)");
-  assert.equal(rows[3].label, "Za ~14 lokacji (~50 s)");
-  assert.equal(rows[3].content, "całkowicie wycieńczony (9/9)");
+  assert.equal(rows[2].label, "Za ~14 lokacji (~50 s)");
+  assert.equal(rows[2].content, "całkowicie wycieńczony (9/9)");
 });
 
-test("tooltip: predykcja ruchowa bez drugiego wiersza gdy blokada poza zasiegiem", () => {
-  const p: Prediction = {
-    kind: "rise-motion",
-    horizonLevel: 3,
-    horizonLoc: 50,
-    horizonSec: 200_000,
-    locToBlock: 350,
-    secToBlock: 1_400_000,
-  };
+test("tooltip: predykcja ruchowa w minutach", () => {
+  const p: Prediction = { kind: "rise-motion", locToBlock: 350, secToBlock: 1_400_000 };
   const t = buildTooltip({ level: 2, trend: "rising", paceName: "biegiem", prediction: p });
   const rows = t.rows as { label: string; content: string }[];
-  assert.equal(rows.length, 3); // zmeczenie, tempo, jedna predykcja
-  assert.equal(rows[2].label, "Za ~50 lokacji (~4 min)");
+  assert.equal(rows[2].label, "Za ~350 lokacji (~24 min)");
+  assert.equal(rows.length, 3); // zmeczenie, tempo, predykcja
 });
 
 test("tooltip: regeneracja jako wiersz licznika", () => {
