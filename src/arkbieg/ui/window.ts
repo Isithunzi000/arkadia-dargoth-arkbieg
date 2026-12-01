@@ -126,8 +126,8 @@ export class ArkBiegWindow {
     this.element.style.padding = "10px 12px";
     this.element.style.display = "flex";
     this.element.style.flexDirection = "column";
-    this.element.style.gap = "10px";
-    this.element.style.minWidth = "340px";
+    this.element.style.gap = "8px";
+    this.element.style.minWidth = "460px";
 
     this.tabButtons = {
       settings: this.buildTabButton("Ustawienia", "settings"),

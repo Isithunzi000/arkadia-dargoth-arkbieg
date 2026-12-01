@@ -29,7 +29,7 @@ function createMockApi(opts: { legacyTooltip?: boolean } = {}) {
     remove: () => { widget.element = null; },
   };
   const tooltips: { element: Element; card: unknown }[] = [];
-  const popup: { id?: string; opened: number; closed: number; open: () => Promise<void>; close: () => void } = {
+  const popup: { id?: string; cfg?: Record<string, unknown>; opened: number; closed: number; open: () => Promise<void>; close: () => void } = {
     opened: 0, closed: 0,
     open: async () => { popup.opened++; },
     close: () => { popup.closed++; },
@@ -137,8 +137,9 @@ function createMockApi(opts: { legacyTooltip?: boolean } = {}) {
         if (opts.legacyTooltip) return undefined;
         return { update: (c: unknown) => { tooltips[tooltips.length - 1].card = c; }, remove: () => undefined };
       },
-      registerPersistentPopup: async (cfg: { id: string }) => {
+      registerPersistentPopup: async (cfg: { id: string } & Record<string, unknown>) => {
         popup.id = cfg.id;
+        popup.cfg = cfg;
         return popup;
       },
       addPopupMenuEntry: (label: string) => {
@@ -167,7 +168,7 @@ async function setup(startMs = 0, opts: { legacyTooltip?: boolean } = {}) {
 test("integracja: metadane pluginu", async () => {
   const { info } = await setup();
   assert.equal(info.name, "ArkBieg");
-  assert.equal(info.version, "1.0.3");
+  assert.equal(info.version, "1.0.4");
 });
 
 test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
@@ -213,6 +214,16 @@ test("integracja: alias /arkbieg otwiera okno", async () => {
 test("integracja: wpis w menu klienta", async () => {
   const { menuEntries } = await setup();
   assert.ok(menuEntries.includes("ArkBieg"));
+});
+
+test("integracja: domyslny rozmiar okna mieści ustawienia bez przewijania", async () => {
+  const { popup } = await setup();
+  const w = popup.cfg?.initialWidth;
+  const h = popup.cfg?.initialHeight;
+  assert.equal(typeof w, "number");
+  assert.equal(typeof h, "number");
+  assert.ok((w as number) >= 440 && (w as number) <= 640); // szerokie na legende i opisy
+  assert.ok((h as number) >= 480 && (h as number) <= 760); // pelna zakladka ustawien
 });
 
 test("integracja: destroy zdejmuje nasluchy, triggery i aliasy", async () => {

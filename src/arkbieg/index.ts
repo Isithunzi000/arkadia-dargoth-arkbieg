@@ -216,9 +216,14 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
   (interval as unknown as { unref?: () => void }).unref?.();
 
   // --- okno i alias ---
+  // Domyslny rozmiar pod pelna zakladke ustawien bez przewijania:
+  // szerokosc 480 zwija legende i opisy do 3-4 wierszy, wysokosc 560
+  // pokrywa wiersze ustawien + przycisk + opis widzetu + legende.
   popupHandle = await api.ui.registerPersistentPopup({
     id: "arkbieg",
     title: "ArkBieg",
+    initialWidth: 480,
+    initialHeight: 560,
     createContent: () => windowView.element,
   });
   const aliasId = api.aliases.register(/^\/arkbieg$/, () => {
