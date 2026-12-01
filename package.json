@@ -8,7 +8,7 @@
   "description": "ArkBieg - Adaptacyjny System Wspomagania Biegu dla klienta Dargoth (Arkadia MUD)",
   "scripts": {
     "bundle": "node scripts/bundle.mjs",
-    "test": "tsc -p tsconfig.test.json && node --test --test-concurrency=1 $(ls out-test/tests/*.test.js 2>/dev/null) tests/*.test.mjs",
+    "test": "tsc -p tsconfig.test.json && node --test --test-concurrency=1 $(test -d out-test/tests && echo out-test/tests) tests/*.test.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "build": "npm run typecheck && npm test && npm run bundle"
   },
