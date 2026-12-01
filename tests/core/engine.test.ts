@@ -257,3 +257,79 @@ test("regeneracja: bez okna pomiaru zachowuje się jak dotychczas", () => {
   engine.setLevel(4);
   assert.equal(engine.recoverySecondsPerLevel(), 10_000);
 });
+
+// --- uśrednianie automatyczne: okno = clamp(4 x mediana odstepow tickow
+// z 120 s, podloga 45 s ruch / 60 s regeneracja, sufit 120 s); rzutowania
+// typ WindowSetting: "auto" albo liczba milisekund.
+test("auto: szybkie zmiany — podłoga okna odcina stare pary", () => {
+  const clock = new ManualClock(0);
+  const engine = new FatigueEngine({
+    clock,
+    histMs: 20_000,
+    smoothMs: "auto",
+    recoveryMs: "auto",
+  });
+  engine.setLevel(6); // t=0
+  for (let i = 0; i < 12; i++) {
+    clock.advance(5_000);
+    engine.setLevel(6 - (i + 1)); // ostatni tick @60 s, odstępy 5 s
+  }
+  clock.advance(140_000); // t=200 s
+  // mediana odstępów 5 s -> okno 20 s -> podłoga 60 s (regeneracja);
+  // koniec ostatniego spadku jest 140 s temu -> poza oknem -> brak pomiaru
+  assert.equal(engine.recoverySecondsPerLevel(), null);
+});
+
+test("auto: sufit 120 s — starsze pary nie wliczają się", () => {
+  const clock = new ManualClock(0);
+  const engine = new FatigueEngine({
+    clock,
+    histMs: 20_000,
+    smoothMs: "auto",
+    recoveryMs: "auto",
+  });
+  engine.setLevel(6); // t=0
+  clock.advance(40_000);
+  engine.setLevel(5); // t=40 — spadek 40 s/poziom
+  clock.advance(60_000);
+  engine.setLevel(4); // t=100 — spadek 60 s/poziom, odstępy [40, 60]
+  clock.advance(80_000); // t=180 — mediana 50 s -> okno 200 s -> sufit 120 s
+  // koniec pierwszego spadku 140 s temu (poza sufitem), drugiego 80 s temu
+  assert.equal(engine.recoverySecondsPerLevel(), 60_000);
+});
+
+test("auto: trend w bezruchu liczy się w oknie 4x mediana odstępów", () => {
+  const clock = new ManualClock(0);
+  const engine = new FatigueEngine({
+    clock,
+    histMs: 20_000,
+    smoothMs: "auto",
+    recoveryMs: "auto",
+  });
+  engine.setLevel(3); // t=0
+  clock.advance(10_000);
+  engine.setLevel(6); // t=10
+  clock.advance(10_000);
+  engine.setLevel(5); // t=20 — odstępy 10 s -> okno 40 s -> podłoga 45 s
+  clock.advance(30_000); // t=50 — zdarzenie z t=0 jest 50 s temu, poza oknem
+  // w oknie 45 s: 6 -> 5 (spadek); nieskończone okno dałoby 3 -> 5 (wzrost)
+  assert.equal(engine.trend(), "falling");
+});
+
+test("auto: getter funkcyjny działa jak wartość prosta", () => {
+  const clock = new ManualClock(0);
+  const engine = new FatigueEngine({
+    clock,
+    histMs: 20_000,
+    smoothMs: () => "auto",
+    recoveryMs: () => "auto",
+  });
+  engine.setLevel(6); // t=0
+  clock.advance(20_000);
+  engine.setLevel(5); // t=20
+  clock.advance(20_000);
+  engine.setLevel(4); // t=40 — odstępy 20 s -> okno 80 s
+  clock.advance(50_000); // t=90 — koniec spadku 50 s temu, w oknie 80 s
+  assert.equal(engine.recoverySecondsPerLevel(), 20_000);
+  assert.equal(engine.trend(), "falling");
+});

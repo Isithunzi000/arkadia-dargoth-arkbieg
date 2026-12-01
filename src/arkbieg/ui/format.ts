@@ -45,7 +45,7 @@ export interface ChipTextInput {
   prediction: Prediction;
 }
 
-// "▲ bardzo wyczerpany (7/9) · za ~12 lokacji (~40 s): wycięńczony (8/9)"
+// "▲ bardzo wyczerpany (7/9) · za ~12 lokacji (~40 s): wycieńczony (8/9)"
 export function chipText(input: ChipTextInput): string {
   const arrow = trendArrow(input.trend);
   const head = arrow ? `${arrow} ${levelLabel(input.level)}` : levelLabel(input.level);

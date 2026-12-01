@@ -7,7 +7,7 @@
  * diakrytyki wyswietlane w kliencie sa bezpieczne - docs/07).
  */
 
-export const PLUGIN_VERSION = "1.0.5";
+export const PLUGIN_VERSION = "1.0.6";
 export const PLUGIN_BUILD_DATE = "01-12-2026";
 
 export const PLUGIN_NAME = "ArkBieg";

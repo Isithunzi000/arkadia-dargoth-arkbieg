@@ -3,6 +3,18 @@ import type { Clock } from "./clock.js";
 export type WorkMode = "motion" | "stationary";
 export type Trend = "rising" | "falling" | "stable";
 
+// Ustawienie okna uśredniania: stała liczba milisekund albo "auto".
+export type WindowSetting = number | "auto";
+
+// Automatyczne okno: 4 x mediana odstępów między kolejnymi zmianami
+// poziomu z ostatnich 120 s, zaciśnięta do [podłoga, 120 s]. Brak pary
+// zdarzeń w horyzoncie -> podłoga (zachowanie jak przy braku danych).
+const AUTO_LOOKBACK_MS = 120_000;
+const AUTO_K = 4;
+const AUTO_MAX_MS = 120_000;
+const AUTO_SMOOTH_FLOOR_MS = 45_000;
+const AUTO_RECOVERY_FLOOR_MS = 60_000;
+
 export interface EngineStats {
   moves: number;
   blockedMoves: number;
@@ -34,8 +46,8 @@ function median(sortedAsc: readonly number[]): number {
 export class FatigueEngine {
   private readonly clock: Clock;
   private readonly getHistMs: () => number;
-  private readonly getSmoothMs: () => number;
-  private readonly getRecoveryMs: () => number;
+  private readonly getSmoothMs: () => WindowSetting;
+  private readonly getRecoveryMs: () => WindowSetting;
 
   private curLevel = 0;
   private hasLevel = false;
@@ -69,21 +81,53 @@ export class FatigueEngine {
   constructor(opts: {
     clock: Clock;
     histMs: number | (() => number);
-    smoothMs: number | (() => number);
+    smoothMs: WindowSetting | (() => WindowSetting);
     // Osobne, zwykle dłuższe okno pomiaru tempa regeneracji; brak =
     // zgodność wsteczna (to samo okno co wygładzanie).
-    recoveryMs?: number | (() => number);
+    recoveryMs?: WindowSetting | (() => WindowSetting);
   }) {
     this.clock = opts.clock;
-    this.getHistMs = typeof opts.histMs === "function" ? opts.histMs : () => opts.histMs as number;
-    this.getSmoothMs = typeof opts.smoothMs === "function" ? opts.smoothMs : () => opts.smoothMs as number;
+    const histMs = opts.histMs;
+    const smoothMs = opts.smoothMs;
+    this.getHistMs = typeof histMs === "function" ? histMs : () => histMs as number;
+    this.getSmoothMs = typeof smoothMs === "function" ? smoothMs : () => smoothMs;
     this.getRecoveryMs =
       opts.recoveryMs === undefined
         ? this.getSmoothMs
         : typeof opts.recoveryMs === "function"
           ? opts.recoveryMs
-          : () => opts.recoveryMs as number;
+          : () => opts.recoveryMs as WindowSetting;
     this.lastTickMs = opts.clock.now();
+  }
+
+  // Mediana odstępów między kolejnymi zdarzeniami poziomu, liczona po
+  // parach, których KONIEC (b.t) mieści się w horyzoncie 120 s. Bez
+  // takiej pary -> null.
+  private gapMedianMs(now: number): number | null {
+    const gaps: number[] = [];
+    for (let i = 1; i < this.history.length; i++) {
+      if (now - this.history[i].t > AUTO_LOOKBACK_MS) continue;
+      gaps.push(this.history[i].t - this.history[i - 1].t);
+    }
+    if (gaps.length === 0) return null;
+    return median([...gaps].sort((x, y) => x - y));
+  }
+
+  // Rzeczywista długość okna: liczba bez zmian, "auto" -> 4 x mediana
+  // odstępów zaciśnięta do [podłoga, 120 s].
+  private effectiveWindowMs(raw: WindowSetting, floorMs: number): number {
+    if (raw !== "auto") return raw;
+    const gap = this.gapMedianMs(this.clock.now());
+    if (gap === null) return floorMs;
+    return Math.min(AUTO_MAX_MS, Math.max(floorMs, AUTO_K * gap));
+  }
+
+  private effSmoothMs(): number {
+    return this.effectiveWindowMs(this.getSmoothMs(), AUTO_SMOOTH_FLOOR_MS);
+  }
+
+  private effRecoveryMs(): number {
+    return this.effectiveWindowMs(this.getRecoveryMs(), AUTO_RECOVERY_FLOOR_MS);
   }
 
   // Akumulacja czasu od ostatniego ticku: histogram poziomów, sesja,
@@ -129,8 +173,9 @@ export class FatigueEngine {
     }
     this.history.push({ t: this.clock.now(), level: lvl, moves: this.movesSinceSet });
     this.movesSinceSet = 0;
-    // zdarzenia starsze niż dowolne używane okno nie wpłyną już na wyniki
-    const cutoff = this.clock.now() - Math.max(this.getSmoothMs(), this.getRecoveryMs());
+    // zdarzenia starsze niż dowolne używane okno nie wpłyną już na
+    // wyniki; 120 s to horyzont mediany odstępów dla okna "auto"
+    const cutoff = this.clock.now() - Math.max(AUTO_LOOKBACK_MS, this.effSmoothMs(), this.effRecoveryMs());
     while (this.history.length > 2 && this.history[0].t < cutoff) {
       this.history.shift();
     }
@@ -171,7 +216,7 @@ export class FatigueEngine {
       return "stable";
     }
     const now = this.clock.now();
-    const inWindow = this.history.filter((h) => now - h.t <= this.getSmoothMs());
+    const inWindow = this.history.filter((h) => now - h.t <= this.effSmoothMs());
     if (inWindow.length < 2) return "stable";
     const first = inWindow[0].level;
     const last = inWindow[inWindow.length - 1].level;
@@ -186,7 +231,7 @@ export class FatigueEngine {
     this.settle();
     const intervals: number[] = [];
     const now = this.clock.now();
-    const window = this.getRecoveryMs();
+    const window = this.effRecoveryMs();
     for (let i = 1; i < this.history.length; i++) {
       const a = this.history[i - 1];
       const b = this.history[i];
@@ -208,7 +253,7 @@ export class FatigueEngine {
     for (let i = 1; i < this.history.length; i++) {
       const a = this.history[i - 1];
       const b = this.history[i];
-      if (now - b.t > this.getSmoothMs()) continue;
+      if (now - b.t > this.effSmoothMs()) continue;
       if (b.moves !== 0) continue;
       const rise = b.level - a.level;
       if (rise <= 0) continue;

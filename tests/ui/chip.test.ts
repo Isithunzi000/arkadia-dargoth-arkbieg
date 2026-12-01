@@ -28,7 +28,7 @@ test("chip: renderuje tekst stanu z predykcja", () => {
   const val = view.element.querySelector(".chip__val");
   assert.equal(
     val?.textContent,
-    "▲ bardzo wyczerpany (7/9) · za ~12 lokacji (~40 s): wycięńczony (8/9)",
+    "▲ bardzo wyczerpany (7/9) · za ~12 lokacji (~40 s): wycieńczony (8/9)",
   );
 });
 

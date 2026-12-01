@@ -40,7 +40,7 @@ export interface GmcpCharState {
 Bonus: mimo deklaracji „zero modelowania kontekstu" plugin DARMO
 dostaje przez GMCP `encumbrance`, `stuffed` (głód) i `form` — nie
 musimy z nich korzystać, ale mogą posłużyć później do wyjaśniania
-obserwacji (diagistyka, nie wejście do pętli).
+obserwacji (diagnostyka, nie wejście do pętli).
 
 ## Zmiana lokacji (tempo ruchu)
 
@@ -112,6 +112,46 @@ Analiza 576 sesji (ruch.tsv + surowe logi):
     zwykle dłuższe okno, bo spadki są rzadsze niż ticki przyrostu
     (hotfix 1.0.5).
 
+## Adaptacyjne okna uśredniania (decyzja 2026-12-01, wydanie 1.0.6)
+
+Stałe okno (45 s / 60 s) jest dobre dla typowego tempa, ale zawodzi na
+obu krańcach: przy szybkich zmianach (walka — ticki co kilka sekund)
+reaguje ze spóźnieniem, a przy rzadkich (postoje) uśrednia na tyle
+krótko, że odczyt skacze. Decyzja: wartością domyślną obu okien jest
+**„automatycznie"**; ręczne wartości z dotychczasowych zakresów zostają
+jako opcja dla gracza.
+
+Wzór (dla każdego z okien osobno):
+
+    okno = zacisk(4 × mediana(odstępy między kolejnymi zmianami poziomu
+           z ostatnich 120 s), podłoga, 120 s)
+
+- Odstępy liczone po parach zdarzeń, których koniec mieści się w
+  horyzoncie 120 s; brak takiej pary → podłoga (zachowanie jak przy
+  braku danych).
+- Podłoga wygładzania 45 s, podłoga regeneracji 60 s — dotychczasowe
+  wartości domyślne, więc przy braku danych plugin zachowuje się jak
+  wersja 1.0.5.
+- Sufit 120 s = górny kres dotychczasowych zakresów; współczynnik 4
+  dobrany symulacyjnie na logach (docs/03).
+
+Wyniki symulacji przejścia z okien stałych 45 s / 60 s na wzór
+adaptacyjny (trzy sesje z logów, metryka = udział poprawnie
+wskazanego kierunku zmęczenia w bezruchu):
+
+- sesja 1: 62,5% → 72,8%; sesja 2: 70,7% → 73,8%; sesja 3: 64,9% → 70,6%
+- bezruchowy czas reakcji na zmianę tempa: +10…14 p.p. poprawy
+- opóźnienie wykrycia zmiany kierunku: 1371 ms → 398 ms
+- fałszywe alarmy kierunku: bez zmian
+- ograniczenie fizyczne: pierwszy tick po zmianie trybu pojawia się
+  po ~1,9 s od startu odcinka ruchu (p75 3,2 s) — krócej nie da się
+  reagować bez modelowania mechaniki gry, czego plugin nie robi.
+
+Zastrzeżenia pomiarowe: symulacja offline na tych samych logach, które
+posłużyły do doboru współczynnika 4 — wyniki traktować jako dowód
+sensowności wzoru, nie jako gwarancję zysku w grze; weryfikacja w
+testach LIVE (otwarte).
+
 ## Kodowanie: gra i serwer = ASCII (decyzja 2026-12-01)
 
 Serwer Arkadii nie wysyła ani nie przyjmuje nic poza zwykłym ASCII.
@@ -136,7 +176,7 @@ Zachowanie klienta Dargoth — ZWERYFIKOWANE w źródłach 2026-12-01:
   HTTP serwera (marketplace serwuje UTF-8).
 - Renderowanie komponentów stopki (`renderContent`): HTML-string →
   `element.innerHTML` w dokumencie UTF-8; warianty DOM-node i React
-  też przechodzą przez DOM dokumentu UTF-8. Łańcuchury literałów
+  też przechodzą przez DOM dokumentu UTF-8. Łańcuchy literałów
   pluginu (UTF-16 w pamięci) dojadą do ekranu bez zniekształceń.
 - Łącze Latin-1 (bytesToLatin1 w transport.ts) dotyczy WYŁĄCZNIE
   tekstu z serwera na linii telnet/WS — a ten jest ASCII, więc nie

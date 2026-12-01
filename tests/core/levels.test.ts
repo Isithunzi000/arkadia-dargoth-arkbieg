@@ -18,8 +18,8 @@ test("skala: 10 poziomow z nazwami w mianowniku", () => {
   assert.equal(LEVEL_NAMES[5], "nieco wyczerpany");
   assert.equal(LEVEL_NAMES[6], "wyczerpany");
   assert.equal(LEVEL_NAMES[7], "bardzo wyczerpany");
-  assert.equal(LEVEL_NAMES[8], "wycięńczony");
-  assert.equal(LEVEL_NAMES[9], "całkowicie wycięńczony");
+  assert.equal(LEVEL_NAMES[8], "wycieńczony");
+  assert.equal(LEVEL_NAMES[9], "całkowicie wycieńczony");
 });
 
 test("skala: warianty ASCII pasuja do wariantow wyswietlanych", () => {
@@ -32,12 +32,12 @@ test("skala: warianty ASCII pasuja do wariantow wyswietlanych", () => {
 test("levelName: zwraca nazwe dla indeksu", () => {
   assert.equal(levelName(0), "w pełni wypoczęty");
   assert.equal(levelName(5), "nieco wyczerpany");
-  assert.equal(levelName(9), "całkowicie wycięńczony");
+  assert.equal(levelName(9), "całkowicie wycieńczony");
 });
 
 test("levelName: zaciska wartosci spoza zakresu", () => {
   assert.equal(levelName(-3), "w pełni wypoczęty");
-  assert.equal(levelName(12), "całkowicie wycięńczony");
+  assert.equal(levelName(12), "całkowicie wycieńczony");
 });
 
 test("levelFromAscii: mapuje komunikat serwera na poziom", () => {

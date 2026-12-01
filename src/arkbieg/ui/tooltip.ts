@@ -59,7 +59,7 @@ export function buildTooltip(state: TooltipState): TooltipCard {
     if (p.locToBlock > p.horizonLoc && p.locToBlock <= p.horizonLoc * 2) {
       rows.push({
         label: `Za ~${p.locToBlock} lokacji (~${formatDuration(p.secToBlock).slice(1)})`,
-        content: "całkowicie wycięńczony (9/9)",
+        content: "całkowicie wycieńczony (9/9)",
       });
     }
   } else if (p.kind === "rise-stationary") {

@@ -48,7 +48,7 @@ test("sygnaly: siadanie i wstawanie notowane osobno", () => {
   assert.equal(stand.calls.length, 1);
 });
 
-test("sygnaly: niespasowane linie nie wywołuja zadnych sygnalow", () => {
+test("sygnaly: niespasowane linie nie wywołują żadnych sygnalow", () => {
   const { triggers, pace, blocked, sit, stand } = setup();
   triggers.fire("Jestes bardzo zmeczony.");
   triggers.fire("Podazasz za kims na polnoc.");

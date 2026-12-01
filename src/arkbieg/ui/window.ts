@@ -23,7 +23,9 @@ interface StepRowDef {
   min: number;
   max: number;
   step: number;
-  format(v: number): string;
+  // wiersze z allowAuto przyjmują też "auto" (automatyczne dopasowanie)
+  allowAuto?: boolean;
+  format(v: number | "auto"): string;
   unit: string;
   hint: string;
   tooltip: string;
@@ -60,7 +62,7 @@ const STEP_ROWS: StepRowDef[] = [
     min: RANGES.histMs.min,
     max: RANGES.histMs.max,
     step: RANGES.histMs.step,
-    format: (v) => `${v / 1000} s`,
+    format: (v) => `${(v as number) / 1000} s`,
     unit: "",
     hint: "dozwolone: 5–60 s (co 5 s)",
     tooltip:
@@ -72,11 +74,12 @@ const STEP_ROWS: StepRowDef[] = [
     min: RANGES.smoothMs.min,
     max: RANGES.smoothMs.max,
     step: RANGES.smoothMs.step,
-    format: (v) => `${v / 1000} s`,
+    allowAuto: true,
+    format: (v) => (v === "auto" ? "auto" : `${v / 1000} s`),
     unit: "",
-    hint: "dozwolone: 15–120 s (co 5 s)",
+    hint: "dozwolone: automatycznie lub 15–120 s (co 5 s)",
     tooltip:
-      "Przez jaki czas plugin uśrednia zmiany zmęczenia, gdy stoisz w miejscu. Krócej — szybsza reakcja, dłużej — spokojniejszy odczyt.",
+      'Przez jaki czas plugin uśrednia zmiany zmęczenia, gdy stoisz w miejscu. Krócej — szybsza reakcja, dłużej — spokojniejszy odczyt. "Automatycznie" — plugin sam dopasowuje długość okna do tego, jak szybko zmienia się zmęczenie.',
   },
   {
     key: "recoveryMs",
@@ -84,11 +87,12 @@ const STEP_ROWS: StepRowDef[] = [
     min: RANGES.recoveryMs.min,
     max: RANGES.recoveryMs.max,
     step: RANGES.recoveryMs.step,
-    format: (v) => `${v / 1000} s`,
+    allowAuto: true,
+    format: (v) => (v === "auto" ? "auto" : `${v / 1000} s`),
     unit: "",
-    hint: "dozwolone: 30–120 s (co 5 s)",
+    hint: "dozwolone: automatycznie lub 30–120 s (co 5 s)",
     tooltip:
-      "Przez jaki czas plugin mierzy tempo regeneracji przy spadku zmęczenia. Krócej — szybsza reakcja na zmianę tempa, dłużej — spokojniejszy odczyt.",
+      'Przez jaki czas plugin mierzy tempo regeneracji przy spadku zmęczenia. Krócej — szybsza reakcja na zmianę tempa, dłużej — spokojniejszy odczyt. "Automatycznie" — plugin sam dopasowuje długość okna do tego, jak szybko zmienia się zmęczenie.',
   },
 ];
 
@@ -275,10 +279,19 @@ export class ArkBiegWindow {
       b.dataset.dir = dir;
       b.textContent = text;
       b.addEventListener("click", () => {
-        const next = Math.min(
-          def.max,
-          Math.max(def.min, this.current[def.key] + (dir === "+" ? def.step : -def.step)),
-        );
+        const cur = this.current[def.key];
+        let next: number | "auto";
+        if (def.allowAuto && cur === "auto") {
+          // z "auto" strzałka wchodzi na skraj zakresu
+          next = dir === "+" ? def.min : def.max;
+        } else if (def.allowAuto && cur === def.max && dir === "+") {
+          next = "auto";
+        } else if (def.allowAuto && cur === def.min && dir === "-") {
+          next = "auto";
+        } else {
+          const num = cur as number;
+          next = Math.min(def.max, Math.max(def.min, num + (dir === "+" ? def.step : -def.step)));
+        }
         this.applySettings({ ...this.current, [def.key]: next });
       });
       return b;

@@ -12,13 +12,13 @@ import type { Prediction } from "../../src/arkbieg/core/prediction.js";
 
 test("etykieta: nazwa poziomu z licznikiem", () => {
   assert.equal(levelLabel(5), "nieco wyczerpany (5/9)");
-  assert.equal(levelLabel(9), "całkowicie wycięńczony (9/9)");
+  assert.equal(levelLabel(9), "całkowicie wycieńczony (9/9)");
   assert.equal(levelLabel(0), "w pełni wypoczęty (0/9)");
 });
 
 test("etykieta: wartosci spoza zakresu zaciskane", () => {
   assert.equal(levelLabel(-2), "w pełni wypoczęty (0/9)");
-  assert.equal(levelLabel(15), "całkowicie wycięńczony (9/9)");
+  assert.equal(levelLabel(15), "całkowicie wycieńczony (9/9)");
 });
 
 test("trend: strzalki tylko przy kierunku", () => {
@@ -44,7 +44,7 @@ test("predykcja: ruchowy wariant z lokacjami i czasem", () => {
     locToBlock: 20,
     secToBlock: 70_000,
   };
-  assert.equal(predictionText(p), "za ~10 lokacji (~35 s): wycięńczony (8/9)");
+  assert.equal(predictionText(p), "za ~10 lokacji (~35 s): wycieńczony (8/9)");
 });
 
 test("predykcja: ruchowy poza zasiegiem - najblizsza zmiana", () => {
@@ -84,7 +84,7 @@ test("chip: ruch z predykcja", () => {
   };
   assert.equal(
     chipText({ level: 7, trend: "rising", prediction: p }),
-    "▲ bardzo wyczerpany (7/9) · za ~12 lokacji (~40 s): wycięńczony (8/9)",
+    "▲ bardzo wyczerpany (7/9) · za ~12 lokacji (~40 s): wycieńczony (8/9)",
   );
 });
 

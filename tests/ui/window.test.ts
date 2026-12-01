@@ -45,7 +45,7 @@ test("okno: wiersze ustawien z etykietami i zakresami", () => {
   assert.ok(html.includes("dozwolone: 3–8"));
   assert.ok(html.includes("dozwolone: 1–30"));
   assert.ok(html.includes("dozwolone: 5–60 s (co 5 s)"));
-  assert.ok(html.includes("dozwolone: 15–120 s (co 5 s)"));
+  assert.ok(html.includes("dozwolone: automatycznie lub 15–120 s (co 5 s)"));
 });
 
 test("okno: uklad wierszy - etykieta nad kontrolkami, bez rozciagania", () => {
@@ -79,7 +79,7 @@ test("okno: wartosci krokowe renderowane z jednostkami", () => {
   const vals = Array.from(win.element.querySelectorAll(".arkbieg-step__val")).map(
     (n) => n.textContent,
   );
-  assert.deepEqual(vals, ["6/9", "10", "20 s", "45 s", "60 s"]);
+  assert.deepEqual(vals, ["6/9", "10", "20 s", "auto", "auto"]);
 });
 
 test("okno: przełączanie zakładek", () => {
@@ -91,7 +91,7 @@ test("okno: przełączanie zakładek", () => {
   assert.equal(win.currentTab, "settings");
 });
 
-test("okno: strzalki krokowe zmieniaja wartosc i wołaja callback", () => {
+test("okno: strzalki krokowe zmieniaja wartosc i wołają callback", () => {
   const { win, changed } = setup();
   const row = win.element.querySelectorAll(".arkbieg-row")[0];
   const right = row.querySelector("[data-dir='+']") as HTMLElement;
@@ -146,7 +146,7 @@ test("okno: legenda skali 0-9 na dole", () => {
   for (const name of [
     "w pełni wypoczęty", "wypoczęty", "trochę zmęczony", "zmęczony",
     "bardzo zmęczony", "nieco wyczerpany", "wyczerpany",
-    "bardzo wyczerpany", "wycięńczony", "całkowicie wycięńczony",
+    "bardzo wyczerpany", "wycieńczony", "całkowicie wycieńczony",
   ]) {
     assert.ok(text.includes(name), `brak w legendzie: ${name}`);
   }
@@ -235,15 +235,47 @@ test("okno: wiersz ustawienia pomiaru regeneracji", () => {
   );
   assert.ok(labels.includes("Jak długo uśredniać odczyt regeneracji"));
   const html = win.element.innerHTML;
-  assert.ok(html.includes("dozwolone: 30–120 s (co 5 s)"));
+  assert.ok(html.includes("dozwolone: automatycznie lub 30–120 s (co 5 s)"));
 });
 
-test("okno: piaty wiersz krokowy z wartoscia domyslna 60 s", () => {
+test("okno: piaty wiersz krokowy z domyslnym automatycznym pomiarem", () => {
   const { win } = setup();
   const stepRows = win.element.querySelectorAll(".arkbieg-row--step");
   assert.equal(stepRows.length, 5);
   const vals = Array.from(win.element.querySelectorAll(".arkbieg-step__val")).map(
     (n) => n.textContent,
   );
-  assert.deepEqual(vals, ["6/9", "10", "20 s", "45 s", "60 s"]);
+  assert.deepEqual(vals, ["6/9", "10", "20 s", "auto", "auto"]);
+});
+
+test("okno: stepper automatycznego okna — cykl auto -> min -> ... -> max -> auto", () => {
+  const { win, changed } = setup();
+  const row = win.element.querySelectorAll(".arkbieg-row")[3]; // uśrednianie w bezruchu
+  const right = row.querySelector("[data-dir='+']") as HTMLElement;
+  const left = row.querySelector("[data-dir='-']") as HTMLElement;
+  right.click(); // auto -> minimum 15 s
+  assert.equal((changed[0] as { smoothMs: unknown }).smoothMs, 15_000);
+  left.click(); // 15 s -> auto
+  assert.equal((changed[1] as { smoothMs: unknown }).smoothMs, "auto");
+  left.click(); // auto -> maksimum 120 s
+  assert.equal((changed[2] as { smoothMs: unknown }).smoothMs, 120_000);
+  right.click(); // 120 s -> auto
+  assert.equal((changed[3] as { smoothMs: unknown }).smoothMs, "auto");
+});
+
+test("okno: stepper regeneracji zaczyna od 30 s", () => {
+  const { win, changed } = setup();
+  const row = win.element.querySelectorAll(".arkbieg-row")[4]; // regeneracja
+  const right = row.querySelector("[data-dir='+']") as HTMLElement;
+  right.click(); // auto -> minimum 30 s
+  assert.equal((changed[0] as { recoveryMs: unknown }).recoveryMs, 30_000);
+});
+
+test("okno: odswiezenie wartosci z zewnatrz pokazuje auto i liczby", () => {
+  const { win } = setup();
+  win.updateSettings({ ...DEFAULT_SETTINGS, smoothMs: 80_000 });
+  const vals = Array.from(win.element.querySelectorAll(".arkbieg-step__val")).map(
+    (n) => n.textContent,
+  );
+  assert.deepEqual(vals, ["6/9", "10", "20 s", "80 s", "auto"]);
 });

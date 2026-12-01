@@ -94,7 +94,7 @@ Dane operacyjne:
   wzorce (`siadasz na X`, `wstajesz z X / od X`, `Rozkladasz na ziemi
   X`).
 - Komenda `regeneracja` to ciekawy KANAŁ DIAGNOSTYCZNY: jej output
-  pokazuje modyfikatory prosto z silnika — plugin mógby ją odpytywać
+  pokazuje modyfikatory prosto z silnika — plugin mógłby ją odpytywać
   (np. na żądanie z aliasu) i pokazywać modyfikatory bez modelowania.
   Decyzja na później.
 

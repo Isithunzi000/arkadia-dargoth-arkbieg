@@ -10,7 +10,7 @@ test("domyslne: wartosci wg dokumentacji badan", () => {
   assert.equal(DEFAULT_SETTINGS.warningLevel, 6);
   assert.equal(DEFAULT_SETTINGS.horizonLoc, 10);
   assert.equal(DEFAULT_SETTINGS.histMs, 20_000);
-  assert.equal(DEFAULT_SETTINGS.smoothMs, 45_000);
+  assert.equal(DEFAULT_SETTINGS.smoothMs, "auto");
   assert.equal(DEFAULT_SETTINGS.paceSamples, 60);
   assert.equal(DEFAULT_SETTINGS.hideChipAtRest, true);
 });
@@ -58,8 +58,8 @@ test("clamp: pusty obiekt daje komplet domyslny", () => {
   assert.deepEqual(clampSettings(undefined), DEFAULT_SETTINGS);
 });
 
-test("domyslne: okno pomiaru regeneracji 60 s wg pomiarow z logow", () => {
-  assert.equal(DEFAULT_SETTINGS.recoveryMs, 60_000);
+test("domyslne: okna automatyczne, podlogi 45/60 s wg pomiarow z logow", () => {
+  assert.equal(DEFAULT_SETTINGS.recoveryMs, "auto");
   assert.deepEqual(RANGES.recoveryMs, { min: 30_000, max: 120_000, step: 5000 });
 });
 
@@ -70,4 +70,21 @@ test("clamp: okno pomiaru regeneracji zaciskane do 30-120 s", () => {
   assert.equal(high.recoveryMs, 120_000);
   const nan = clampSettings({ recoveryMs: "dlugo" });
   assert.equal(nan.recoveryMs, DEFAULT_SETTINGS.recoveryMs);
+});
+
+test("domyslne: okna uśredniania automatyczne", () => {
+  assert.equal(DEFAULT_SETTINGS.smoothMs, "auto");
+  assert.equal(DEFAULT_SETTINGS.recoveryMs, "auto");
+});
+
+test("clamp: auto przechodzi, śmieć zastępowany auto, liczby zaciskane", () => {
+  const s = clampSettings({ smoothMs: "auto", recoveryMs: 45_000 });
+  assert.equal(s.smoothMs, "auto");
+  assert.equal(s.recoveryMs, 45_000);
+  const s2 = clampSettings({ smoothMs: "szybko", recoveryMs: null });
+  assert.equal(s2.smoothMs, "auto");
+  assert.equal(s2.recoveryMs, "auto");
+  const s3 = clampSettings({ smoothMs: 5_000, recoveryMs: 300_000 });
+  assert.equal(s3.smoothMs, 15_000);
+  assert.equal(s3.recoveryMs, 120_000);
 });

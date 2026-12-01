@@ -80,7 +80,7 @@ wartości) — zgodność 1:1.
 3. **Klasy tempa gry**: jakie komendy i jakie nazwy tempa istnieją
    (spacer, marsz, bieg, szybki bieg…) — do weryfikacji z logów.
 4. **Prognoza**: liczona po lokacjach, po czasie, czy oba liczniki.
-5. **Dyskretność danych**: `fatigue` 0–8 (co ok. 11–12% każdy stopień).
+5. **Dyskrecja danych**: `fatigue` 0–8 (co ok. 11–12% każdy stopień).
    Trend będzie schodkowy — trzeba ustalić, po ilu lokacjach bez zmiany
    uznajemy stan za „stabilny" (nie „brak danych").
 

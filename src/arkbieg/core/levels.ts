@@ -8,8 +8,8 @@ export const LEVEL_NAMES: readonly string[] = [
   "nieco wyczerpany",
   "wyczerpany",
   "bardzo wyczerpany",
-  "wycięńczony",
-  "całkowicie wycięńczony",
+  "wycieńczony",
+  "całkowicie wycieńczony",
 ];
 
 // Warianty ASCII — komunikaty serwera przychodzą bez polskich znaków.
