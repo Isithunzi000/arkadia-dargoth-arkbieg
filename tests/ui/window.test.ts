@@ -1,0 +1,204 @@
+import "./dom.js";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ArkBiegWindow } from "../../src/arkbieg/ui/window.js";
+import { DEFAULT_SETTINGS } from "../../src/arkbieg/settings/defaults.js";
+import type { EngineStats } from "../../src/arkbieg/core/engine.js";
+
+function setup() {
+  const changed: unknown[] = [];
+  const restored: unknown[] = [];
+  const tooltips: { element: unknown; card: unknown }[] = [];
+  const win = new ArkBiegWindow(
+    { ...DEFAULT_SETTINGS },
+    {
+      onSettingsChange: (s) => changed.push(s),
+      onRestoreDefaults: () => restored.push(true),
+    },
+    (element, card) => {
+      tooltips.push({ element, card });
+      return { update: () => undefined, remove: () => undefined };
+    },
+  );
+  return { win, changed, restored, tooltips };
+}
+
+test("okno: zakladki Ustawienia i Statystyki", () => {
+  const { win } = setup();
+  const tabs = Array.from(win.element.querySelectorAll(".dialog-tabs [role='tab']"));
+  assert.equal(tabs.length, 2);
+  assert.equal(tabs[0].textContent, "Ustawienia");
+  assert.equal(tabs[1].textContent, "Statystyki");
+});
+
+test("okno: wiersze ustawien z etykietami i zakresami", () => {
+  const { win } = setup();
+  const labels = Array.from(win.element.querySelectorAll(".arkbieg-row__label")).map(
+    (n) => n.textContent,
+  );
+  assert.ok(labels.includes("Próg ostrzeżenia"));
+  assert.ok(labels.includes("Zasięg predykcji"));
+  assert.ok(labels.includes("Okno histerezy ruchu"));
+  assert.ok(labels.includes("Okno wygładzania trendu"));
+  assert.ok(labels.includes("Pokazuj widżet"));
+  assert.ok(labels.includes("Ukryj chip przy 0–2 bez ruchu"));
+  const html = win.element.innerHTML;
+  assert.ok(html.includes("dozwolone: 3–8"));
+  assert.ok(html.includes("dozwolone: 1–30"));
+  assert.ok(html.includes("dozwolone: 5–60 (krok 5 s)"));
+  assert.ok(html.includes("dozwolone: 15–120 (krok 5 s)"));
+});
+
+test("okno: wartosci krokowe renderowane z jednostkami", () => {
+  const { win } = setup();
+  const vals = Array.from(win.element.querySelectorAll(".arkbieg-step__val")).map(
+    (n) => n.textContent,
+  );
+  assert.deepEqual(vals, ["6/9", "10", "20 s", "45 s"]);
+});
+
+test("okno: przełączanie zakładek", () => {
+  const { win } = setup();
+  const tabs = Array.from(win.element.querySelectorAll(".dialog-tabs [role='tab']"));
+  (tabs[1] as HTMLElement).click();
+  assert.equal(win.currentTab, "stats");
+  (tabs[0] as HTMLElement).click();
+  assert.equal(win.currentTab, "settings");
+});
+
+test("okno: strzalki krokowe zmieniaja wartosc i wołaja callback", () => {
+  const { win, changed } = setup();
+  const row = win.element.querySelectorAll(".arkbieg-row")[0];
+  const right = row.querySelector("[data-dir='+']") as HTMLElement;
+  right.click();
+  assert.equal(changed.length, 1);
+  const s = changed[0] as { warningLevel: number };
+  assert.equal(s.warningLevel, 7);
+  // drugi wiersz - zasięg o krok 1
+  const row2 = win.element.querySelectorAll(".arkbieg-row")[1];
+  (row2.querySelector("[data-dir='+']") as HTMLElement).click();
+  const s2 = changed[1] as { horizonLoc: number };
+  assert.equal(s2.horizonLoc, 11);
+});
+
+test("okno: zaciskanie krokow do zakresow", () => {
+  const { win, changed } = setup();
+  const row = win.element.querySelectorAll(".arkbieg-row")[0];
+  const right = row.querySelector("[data-dir='+']") as HTMLElement;
+  for (let i = 0; i < 5; i++) right.click();
+  const s = changed[changed.length - 1] as { warningLevel: number };
+  assert.equal(s.warningLevel, 8); // max, nie dalej
+  const left = row.querySelector("[data-dir='-']") as HTMLElement;
+  for (let i = 0; i < 10; i++) left.click();
+  const s2 = changed[changed.length - 1] as { warningLevel: number };
+  assert.equal(s2.warningLevel, 3); // min
+});
+
+test("okno: checkbox zmienia ustawienie", () => {
+  const { win, changed } = setup();
+  const checks = win.element.querySelectorAll(".arkbieg-check input");
+  (checks[0] as HTMLInputElement).click(); // showWidget false
+  const s = changed[0] as { showWidget: boolean };
+  assert.equal(s.showWidget, false);
+  (checks[1] as HTMLInputElement).click(); // hideChipAtRest false
+  const s2 = changed[1] as { hideChipAtRest: boolean };
+  assert.equal(s2.hideChipAtRest, false);
+});
+
+test("okno: przywroc domyslne", () => {
+  const { win, restored } = setup();
+  const btn = Array.from(win.element.querySelectorAll("button")).find(
+    (b) => b.textContent === "Przywróć domyślne",
+  ) as HTMLElement;
+  assert.ok(btn);
+  btn.click();
+  assert.equal(restored.length, 1);
+});
+
+test("okno: legenda skali 0-9 na dole", () => {
+  const { win } = setup();
+  const legend = win.element.querySelector(".arkbieg-legend");
+  assert.ok(legend);
+  const text = legend?.textContent ?? "";
+  for (const name of [
+    "w pełni wypoczęty", "wypoczęty", "trochę zmęczony", "zmęczony",
+    "bardzo zmęczony", "nieco wyczerpany", "wyczerpany",
+    "bardzo wyczerpany", "wycięńczony", "całkowicie wycięńczony",
+  ]) {
+    assert.ok(text.includes(name), `brak w legendzie: ${name}`);
+  }
+  assert.ok(text.includes("blokada ruchu"));
+});
+
+test("okno: dopisek o widzecie", () => {
+  const { win } = setup();
+  assert.ok(
+    win.element.textContent?.includes(
+      "Widżet z trendem można włączyć powyżej",
+    ),
+  );
+});
+
+const STATS: EngineStats = {
+  moves: 142,
+  blockedMoves: 3,
+  levelChanges: 18,
+  maxLevel: 8,
+  blocks9: 2,
+  fullRecoveries: 1,
+  sessionMs: 754_000,
+  timeOnLevelMs: [100_000, 80_000, 60_000, 40_000, 20_000, 10_000, 0, 0, 0, 0],
+  motionMs: 300_000,
+  stationaryMs: 454_000,
+};
+
+test("okno: statystyki - etykiety i wartosci wyrownane do prawej", () => {
+  const { win } = setup();
+  win.updateStats(STATS, [
+    { pace: "marszem", medianSeconds: 5, samples: 20 },
+  ]);
+  win.showTab("stats");
+  const html = win.element.textContent ?? "";
+  for (const label of [
+    "Czas sesji", "Pokonane lokacje", "Czas w ruchu", "Czas w bezruchu",
+    "Zmiany poziomu", "Maksymalny poziom", "Blokady ruchu (9/9)",
+    "Zablokowane próby ruchu", "Pełne regeneracje",
+  ]) {
+    assert.ok(html.includes(label), `brak: ${label}`);
+  }
+  assert.ok(html.includes("142"));
+  assert.ok(html.includes("12:34")); // 754000 ms
+  const vals = Array.from(win.element.querySelectorAll(".arkbieg-stat__val"));
+  assert.ok(vals.length > 0);
+  for (const v of vals) {
+    assert.equal((v as HTMLElement).style.textAlign, "right");
+  }
+});
+
+test("okno: histogram czasu na poziomach", () => {
+  const { win } = setup();
+  win.updateStats(STATS, []);
+  const bars = win.element.querySelectorAll(".arkbieg-hist__bar");
+  assert.equal(bars.length, 10);
+  assert.equal((bars[0] as HTMLElement).style.height, "32.3%"); // 100s z sumy 310s
+});
+
+test("okno: tempo kroku w statystykach", () => {
+  const { win } = setup();
+  win.updateStats(STATS, [
+    { pace: "marszem", medianSeconds: 5, samples: 20 },
+    { pace: "biegiem", medianSeconds: 2.5, samples: 12 },
+  ]);
+  win.showTab("stats");
+  const html = win.element.textContent ?? "";
+  assert.ok(html.includes("marsz"));
+  assert.ok(html.includes("5 s"));
+  assert.ok(html.includes("bieg"));
+});
+
+test("okno: tooltipy podpiete dla wierszy ustawien", () => {
+  const { win, tooltips } = setup();
+  assert.ok(tooltips.length >= 6); // 4 wiersze krokowe + 2 checkboxy
+  const cards = tooltips.map((t) => t.card) as { click?: string }[];
+  assert.ok(cards.every((c) => c !== null && c !== undefined));
+});
