@@ -185,3 +185,75 @@ test("reset: zmiana postaci czyści stan sesji", () => {
   assert.equal(s.levelChanges, 0);
   assert.equal(engine.trend(), "stable");
 });
+
+test("trend: w ruchu liczy sie od startu biegu, nie z okresu odpoczynku", () => {
+  const { clock, engine } = setup(); // histMs 20 s, smoothMs 45 s
+  // stojąca regeneracja 5 -> 2 przez 30 s
+  engine.setLevel(5);
+  clock.advance(10_000);
+  engine.setLevel(4);
+  clock.advance(10_000);
+  engine.setLevel(3);
+  clock.advance(10_000);
+  engine.setLevel(2); // t=30 s
+  clock.advance(10_000); // t=40 s — przerwa > histMs
+  engine.noteMapMove(); // start biegu od poziomu 2
+  for (let i = 0; i < 5; i++) {
+    clock.advance(300);
+    engine.noteMapMove();
+  }
+  clock.advance(2_000); // t≈43,5 s
+  engine.setLevel(3);
+  clock.advance(2_000); // t≈45,5 s
+  engine.setLevel(4);
+  // stary kod: okno 45 s sięga do spadków z odpoczynku (5 vs 4) -> "falling";
+  // oczekiwane: porównanie z poziomem startu biegu (2 vs 4) -> "rising"
+  assert.equal(engine.trend(), "rising");
+});
+
+test("trend: pierwszy wzrost po długim bezruchu bez zdarzeń w oknie", () => {
+  const { clock, engine } = setup();
+  engine.setLevel(3); // t=0 — jedyne zdarzenie przez minutę
+  clock.advance(60_000); // t=60 s
+  engine.noteMapMove(); // start biegu od poziomu 3
+  clock.advance(2_000); // t=62 s
+  engine.setLevel(4); // jedno zdarzenie w oknie 45 s
+  // stary kod: jedno zdarzenie w oknie -> "stable";
+  // oczekiwane: wzrost względem poziomu startu biegu -> "rising"
+  assert.equal(engine.trend(), "rising");
+});
+
+test("trend: w bezruchu nadal uśrednia w oknie czasowym", () => {
+  const { clock, engine } = setup();
+  engine.setLevel(6);
+  clock.advance(10_000);
+  engine.setLevel(4);
+  assert.equal(engine.trend(), "falling"); // bez zmian względem dotychczasowej reguły
+});
+
+test("regeneracja: odczyt sprzed 50 s wlicza się przy oknie pomiaru 60 s", () => {
+  const clock = new ManualClock(0);
+  const engine = new FatigueEngine({
+    clock,
+    histMs: 20_000,
+    smoothMs: 45_000,
+    recoveryMs: 60_000,
+  });
+  engine.setLevel(3); // t=0
+  clock.advance(30_000);
+  engine.setLevel(2); // t=30 s — spadek 1 poziom / 30 s, bez ruchu
+  clock.advance(50_000); // t=80 s — koniec spadku 50 s temu
+  // stary kod: koniec spadku poza oknem 45 s -> null;
+  // oczekiwane: okno pomiaru regeneracji 60 s -> 30 s/poziom
+  assert.equal(engine.recoverySecondsPerLevel(), 30_000);
+});
+
+test("regeneracja: bez okna pomiaru zachowuje się jak dotychczas", () => {
+  const { clock, engine } = setup(); // bez recoveryMs — zgodność wsteczna
+  engine.setLevel(6);
+  clock.advance(10_000);
+  engine.setLevel(5);
+  clock.advance(10_000);
+  engine.setLevel(4);
+  assert.equal(engine.recoverySecondsPerLevel(), 10_000);
+});

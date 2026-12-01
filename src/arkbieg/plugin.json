@@ -1,10 +1,10 @@
 {
   "name": "ArkBieg",
   "entryPoint": "index.ts",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "metadata": {
     "name": "ArkBieg",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "author": "Isithunzi000",
     "description": "Adaptacyjny System Wspomagania Biegu — pełna zgodność z regulaminem gry (alias /arkbieg)."
   },

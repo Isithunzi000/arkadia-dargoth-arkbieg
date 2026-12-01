@@ -18,14 +18,14 @@ function createMockApi(opts: { legacyTooltip?: boolean } = {}) {
     contentCalls: [] as (string | Node)[],
     visibleCalls: [] as boolean[],
     lastVisible: undefined as boolean | undefined,
-    setContent: (c: string | Node) => { footer.contentCalls.push(c); footer.element = c as HTMLElement; },
+    setContent: (c: string | Node) => { footer.contentCalls.push(c); },
     setVisible: (v: boolean) => { footer.visibleCalls.push(v); footer.lastVisible = v; },
     remove: () => { footer.element = null; },
   };
   const widget = {
     element: null as HTMLElement | null,
     contentCalls: [] as (string | Node)[],
-    setContent: (c: string | Node) => { widget.contentCalls.push(c); widget.element = c as HTMLElement; },
+    setContent: (c: string | Node) => { widget.contentCalls.push(c); },
     remove: () => { widget.element = null; },
   };
   const tooltips: { element: Element; card: unknown }[] = [];
@@ -120,17 +120,24 @@ function createMockApi(opts: { legacyTooltip?: boolean } = {}) {
     },
     ui: {
       registerFooterComponent: (_id: string, content: Node) => {
-        footer.element = content as HTMLElement;
+        // element uchwytu = własne opakowanie klienta, NIE przekazana treść
+        // (prawdziwy klient może klonować treść; nasłuchy muszą siedzieć
+        // na elemencie klienta)
+        const wrap = document.createElement("div");
+        wrap.appendChild(content);
+        footer.element = wrap;
         return {
-          element: content,
+          element: wrap,
           setContent: footer.setContent,
           setVisible: footer.setVisible,
           remove: footer.remove,
         };
       },
       registerWidget: (_id: string, content: Node) => {
-        widget.element = content as HTMLElement;
-        return { element: content, setContent: widget.setContent, remove: widget.remove };
+        const wrap = document.createElement("div");
+        wrap.appendChild(content);
+        widget.element = wrap;
+        return { element: wrap, setContent: widget.setContent, remove: widget.remove };
       },
       setTooltip: (element: Element, card: unknown) => {
         tooltips.push({ element, card });
@@ -168,7 +175,7 @@ async function setup(startMs = 0, opts: { legacyTooltip?: boolean } = {}) {
 test("integracja: metadane pluginu", async () => {
   const { info } = await setup();
   assert.equal(info.name, "ArkBieg");
-  assert.equal(info.version, "1.0.4");
+  assert.equal(info.version, "1.0.5");
 });
 
 test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
@@ -275,4 +282,33 @@ test("integracja: stary klient bez tooltipu update nie blokuje odswiezania", asy
   const val = footer.element?.querySelector(".chip__val");
   assert.ok(val?.textContent?.startsWith("▲ wyczerpany (6/9)")); // chip dziala
   assert.ok((widget.element?.textContent ?? "").length > 0); // widzet dziala
+});
+
+test("integracja: tooltip stopki na elemencie klienta z karta od rejestracji", async () => {
+  const { tooltips, footer } = await setup();
+  const tip = tooltips.find((t) => t.element === footer.element);
+  assert.ok(tip, "podpowiedź mocowana do elementu z uchwytu stopki");
+  const card = tip.card as { click?: string } | null;
+  assert.ok(card && typeof card === "object");
+  assert.ok(card.click, "karta od razu mówi, co robi kliknięcie");
+});
+
+test("integracja: klik w obszar stopki otwiera okno", async () => {
+  const { footer, popup } = await setup();
+  footer.element?.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+  assert.equal(popup.opened, 1);
+});
+
+test("integracja: klik w widzet otwiera okno", async () => {
+  const { widget, popup } = await setup();
+  widget.element?.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+  assert.equal(popup.opened, 1);
+});
+
+test("integracja: tooltip widzetu z opisem klikniecia", async () => {
+  const { tooltips, widget } = await setup();
+  const tip = tooltips.find((t) => t.element === widget.element);
+  assert.ok(tip, "widżet ma własną podpowiedź");
+  const card = tip.card as { click?: string } | null;
+  assert.ok(card && typeof card === "object" && card.click);
 });

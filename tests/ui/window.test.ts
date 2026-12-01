@@ -51,7 +51,7 @@ test("okno: wiersze ustawien z etykietami i zakresami", () => {
 test("okno: uklad wierszy - etykieta nad kontrolkami, bez rozciagania", () => {
   const { win } = setup();
   const stepRows = win.element.querySelectorAll(".arkbieg-row--step");
-  assert.equal(stepRows.length, 4);
+  assert.equal(stepRows.length, 5);
   for (const r of Array.from(stepRows)) {
     const row = r as HTMLElement;
     assert.equal(row.style.flexDirection, "column"); // etykieta nad kontrolkami
@@ -79,7 +79,7 @@ test("okno: wartosci krokowe renderowane z jednostkami", () => {
   const vals = Array.from(win.element.querySelectorAll(".arkbieg-step__val")).map(
     (n) => n.textContent,
   );
-  assert.deepEqual(vals, ["6/9", "10", "20 s", "45 s"]);
+  assert.deepEqual(vals, ["6/9", "10", "20 s", "45 s", "60 s"]);
 });
 
 test("okno: przełączanie zakładek", () => {
@@ -226,4 +226,24 @@ test("okno: tooltipy podpiete dla wierszy ustawien", () => {
   assert.ok(tooltips.length >= 5); // 4 wiersze krokowe + 1 checkbox
   const cards = tooltips.map((t) => t.card) as { click?: string }[];
   assert.ok(cards.every((c) => c !== null && c !== undefined));
+});
+
+test("okno: wiersz ustawienia pomiaru regeneracji", () => {
+  const { win } = setup();
+  const labels = Array.from(win.element.querySelectorAll(".arkbieg-row__label")).map(
+    (n) => n.textContent,
+  );
+  assert.ok(labels.includes("Jak długo uśredniać odczyt regeneracji"));
+  const html = win.element.innerHTML;
+  assert.ok(html.includes("dozwolone: 30–120 s (co 5 s)"));
+});
+
+test("okno: piaty wiersz krokowy z wartoscia domyslna 60 s", () => {
+  const { win } = setup();
+  const stepRows = win.element.querySelectorAll(".arkbieg-row--step");
+  assert.equal(stepRows.length, 5);
+  const vals = Array.from(win.element.querySelectorAll(".arkbieg-step__val")).map(
+    (n) => n.textContent,
+  );
+  assert.deepEqual(vals, ["6/9", "10", "20 s", "45 s", "60 s"]);
 });

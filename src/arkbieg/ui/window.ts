@@ -18,7 +18,7 @@ export type SetTooltipFn = (
 export type WindowTab = "settings" | "stats";
 
 interface StepRowDef {
-  key: "warningLevel" | "horizonLoc" | "histMs" | "smoothMs";
+  key: "warningLevel" | "horizonLoc" | "histMs" | "smoothMs" | "recoveryMs";
   label: string;
   min: number;
   max: number;
@@ -77,6 +77,18 @@ const STEP_ROWS: StepRowDef[] = [
     hint: "dozwolone: 15–120 s (co 5 s)",
     tooltip:
       "Przez jaki czas plugin uśrednia zmiany zmęczenia, gdy stoisz w miejscu. Krócej — szybsza reakcja, dłużej — spokojniejszy odczyt.",
+  },
+  {
+    key: "recoveryMs",
+    label: "Jak długo uśredniać odczyt regeneracji",
+    min: RANGES.recoveryMs.min,
+    max: RANGES.recoveryMs.max,
+    step: RANGES.recoveryMs.step,
+    format: (v) => `${v / 1000} s`,
+    unit: "",
+    hint: "dozwolone: 30–120 s (co 5 s)",
+    tooltip:
+      "Przez jaki czas plugin mierzy tempo regeneracji przy spadku zmęczenia. Krócej — szybsza reakcja na zmianę tempa, dłużej — spokojniejszy odczyt.",
   },
 ];
 

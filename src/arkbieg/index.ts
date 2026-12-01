@@ -48,6 +48,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     clock,
     histMs: () => settings.histMs,
     smoothMs: () => settings.smoothMs,
+    recoveryMs: () => settings.recoveryMs,
   });
   const tracker = new PaceTracker(() => clock.now(), settings.paceSamples);
   let paceName: GamePace | null = null;
@@ -56,18 +57,47 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
   let destroyed = false;
 
   // --- UI ---
-  const chip = new ChipView(() => {
+  // Klient moze klonowac przekazana zawartosc przy kazdym setContent,
+  // wiec podpowiedzi i klik mocujemy na elemencie z uchwytu klienta
+  // (nasluch na kontenerze klienta przezyje przerysowania).
+  const openWindow = () => {
     void popupHandle?.open();
+  };
+  // gdy klient daje wlasny element (kontener), klik obsluguje delegacja
+  // na nim; starszy klient bez elementu — klik prosto na chipie
+  let footerDelegatesClicks = false;
+  const chip = new ChipView(() => {
+    if (!footerDelegatesClicks) openWindow();
   });
   const footerHandle = api.ui.registerFooterComponent("arkbieg", chip.element, "end");
+  if (footerHandle?.element) {
+    footerDelegatesClicks = true;
+    footerHandle.element.addEventListener("click", openWindow);
+  }
   // starsze wersje klienta moga zwracac undefined zamiast handle
-  const chipTip = (api.ui.setTooltip(chip.element, null) ?? null) as {
+  const chipTip = (api.ui.setTooltip(footerHandle?.element ?? chip.element, buildTooltip({
+    level: engine.level,
+    trend: engine.trend(),
+    paceName,
+    prediction: computePrediction(),
+  })) ?? null) as {
     update(card: unknown): void;
     remove(): void;
   } | null;
 
   const widget = new WidgetView();
   const widgetHandle = api.ui.registerWidget("arkbieg", widget.element, { label: "ArkBieg" });
+  const widgetTip = (api.ui.setTooltip(widgetHandle?.element ?? widget.element, {
+    header: "ArkBieg",
+    rows: [{ label: "Zawartość", content: "przebieg zmęczenia z ostatnich 10 minut" }],
+    click: "otwórz okno ArkBieg",
+  }) ?? null) as {
+    update(card: unknown): void;
+    remove(): void;
+  } | null;
+  if (widgetHandle?.element) {
+    widgetHandle.element.addEventListener("click", openWindow);
+  }
 
   const windowView = new ArkBiegWindow(
     settings,
@@ -217,13 +247,13 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
 
   // --- okno i alias ---
   // Domyslny rozmiar pod pelna zakladke ustawien bez przewijania:
-  // szerokosc 480 zwija legende i opisy do 3-4 wierszy, wysokosc 560
-  // pokrywa wiersze ustawien + przycisk + opis widzetu + legende.
+  // szerokosc 480 zwija legende i opisy do 3-4 wierszy, wysokosc 600
+  // pokrywa piec wierszy ustawien + przycisk + opis widzetu + legende.
   popupHandle = await api.ui.registerPersistentPopup({
     id: "arkbieg",
     title: "ArkBieg",
     initialWidth: 480,
-    initialHeight: 560,
+    initialHeight: 600,
     createContent: () => windowView.element,
   });
   const aliasId = api.aliases.register(/^\/arkbieg$/, () => {
@@ -246,6 +276,9 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     api.aliases.remove(aliasId);
     menuEntry.remove();
     chipTip?.remove?.();
+    widgetTip?.remove?.();
+    footerHandle?.element?.removeEventListener("click", openWindow);
+    widgetHandle?.element?.removeEventListener("click", openWindow);
     widgetHandle.remove();
     footerHandle.remove();
     maybeSavePace(true);

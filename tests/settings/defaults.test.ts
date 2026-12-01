@@ -57,3 +57,17 @@ test("clamp: pusty obiekt daje komplet domyslny", () => {
   assert.deepEqual(clampSettings({}), DEFAULT_SETTINGS);
   assert.deepEqual(clampSettings(undefined), DEFAULT_SETTINGS);
 });
+
+test("domyslne: okno pomiaru regeneracji 60 s wg pomiarow z logow", () => {
+  assert.equal(DEFAULT_SETTINGS.recoveryMs, 60_000);
+  assert.deepEqual(RANGES.recoveryMs, { min: 30_000, max: 120_000, step: 5000 });
+});
+
+test("clamp: okno pomiaru regeneracji zaciskane do 30-120 s", () => {
+  const low = clampSettings({ recoveryMs: 5000 });
+  assert.equal(low.recoveryMs, 30_000);
+  const high = clampSettings({ recoveryMs: 300_000 });
+  assert.equal(high.recoveryMs, 120_000);
+  const nan = clampSettings({ recoveryMs: "dlugo" });
+  assert.equal(nan.recoveryMs, DEFAULT_SETTINGS.recoveryMs);
+});

@@ -89,7 +89,10 @@ Analiza 576 sesji (ruch.tsv + surowe logi):
   ruchu z okna od ostatniego `mapMove`), inaczej
   chip skacze między trybami przy chwilowym postoju. W trybie
   stacjonarnym ticki są impulsowe (rundy walki) — wygładzanie w oknie
-  czasowym.
+  czasowym. W trybie ruchu trend liczy się od początku bieżącego
+  odcinka ruchu (poziom z pierwszego kroku po przerwie >= histerezy):
+  surowe okno czasowe sięgałoby jeszcze do odpoczynku sprzed biegu
+  i zgłaszało fałszywy kierunek (hotfix 1.0.5).
 - **Parametry wyznaczone empirycznie z logów (2026-12-01, docs/03):**
   - *Okno histerezy ruchu:* **domyślnie 20 s** (dozwolone 5–60 s,
     krok 5 s). Proxy `mapMove`: mediana odstępu między udanymi
@@ -101,6 +104,13 @@ Analiza 576 sesji (ruch.tsv + surowe logi):
     przyrostu w bezruchu 25,9 s (p25 19,1 s / p75 39,0 s); okno 45 s
     pokrywa ~1,7 interwału, czyli 1–2 przejścia poziomu. próbka
     ograniczona (88 interwałów, 95 zdarzeń, 7 sesji).
+  - *Okno pomiaru tempa regeneracji:* **domyślnie 60 s** (dozwolone
+    30–120 s, krok 5 s). Mediana spadku w bezruchu 20 s/poziom
+    (p25 9–11 s / p75 25–30 s; n=81 epizodów, 4 sesje z testów LIVE
+    01.12.2026); wcześniejszy szacunek ~10 s/poziom (docs/05, duża
+    próbka). Okno 60 s pokrywa 2–6 przejść w obu wariantach; osobne,
+    zwykle dłuższe okno, bo spadki są rzadsze niż ticki przyrostu
+    (hotfix 1.0.5).
 
 ## Kodowanie: gra i serwer = ASCII (decyzja 2026-12-01)
 

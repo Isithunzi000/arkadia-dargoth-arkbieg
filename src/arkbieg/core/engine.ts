@@ -35,9 +35,14 @@ export class FatigueEngine {
   private readonly clock: Clock;
   private readonly getHistMs: () => number;
   private readonly getSmoothMs: () => number;
+  private readonly getRecoveryMs: () => number;
 
   private curLevel = 0;
   private hasLevel = false;
+  // Poziom zmęczenia z początku bieżącego odcinka ruchu — punkt
+  // odniesienia trendu w trybie ruchowym (pierwszy krok po przerwie
+  // >= histMs albo pierwszy krok w ogóle).
+  private burstStartLevel: number | null = null;
 
   get level(): number {
     return this.curLevel;
@@ -65,10 +70,19 @@ export class FatigueEngine {
     clock: Clock;
     histMs: number | (() => number);
     smoothMs: number | (() => number);
+    // Osobne, zwykle dłuższe okno pomiaru tempa regeneracji; brak =
+    // zgodność wsteczna (to samo okno co wygładzanie).
+    recoveryMs?: number | (() => number);
   }) {
     this.clock = opts.clock;
     this.getHistMs = typeof opts.histMs === "function" ? opts.histMs : () => opts.histMs as number;
     this.getSmoothMs = typeof opts.smoothMs === "function" ? opts.smoothMs : () => opts.smoothMs as number;
+    this.getRecoveryMs =
+      opts.recoveryMs === undefined
+        ? this.getSmoothMs
+        : typeof opts.recoveryMs === "function"
+          ? opts.recoveryMs
+          : () => opts.recoveryMs as number;
     this.lastTickMs = opts.clock.now();
   }
 
@@ -115,8 +129,8 @@ export class FatigueEngine {
     }
     this.history.push({ t: this.clock.now(), level: lvl, moves: this.movesSinceSet });
     this.movesSinceSet = 0;
-    // zdarzenia starsze niż okno wygładzania nie wpłyną już na wyniki
-    const cutoff = this.clock.now() - this.getSmoothMs();
+    // zdarzenia starsze niż dowolne używane okno nie wpłyną już na wyniki
+    const cutoff = this.clock.now() - Math.max(this.getSmoothMs(), this.getRecoveryMs());
     while (this.history.length > 2 && this.history[0].t < cutoff) {
       this.history.shift();
     }
@@ -124,9 +138,15 @@ export class FatigueEngine {
 
   noteMapMove(): void {
     this.settle();
+    const now = this.clock.now();
+    // nowy odcinek ruchu: pierwszy krok po przerwie >= histMs (albo
+    // pierwszy krok w ogóle) — punkt odniesienia trendu w ruchu
+    if (this.lastMoveMs === null || now - this.lastMoveMs >= this.getHistMs()) {
+      this.burstStartLevel = this.hasLevel ? this.curLevel : null;
+    }
     this.moves++;
     this.movesSinceSet++;
-    this.lastMoveMs = this.clock.now();
+    this.lastMoveMs = now;
   }
 
   noteBlockedMove(): void {
@@ -142,6 +162,14 @@ export class FatigueEngine {
 
   trend(): Trend {
     this.settle();
+    // W ruchu trend liczy się od początku bieżącego odcinka ruchu —
+    // surowe okno czasowe sięgałoby jeszcze do odpoczynku sprzed biegu
+    // i zgłaszało fałszywy kierunek.
+    if (this.workMode() === "motion" && this.burstStartLevel !== null && this.hasLevel) {
+      if (this.curLevel > this.burstStartLevel) return "rising";
+      if (this.curLevel < this.burstStartLevel) return "falling";
+      return "stable";
+    }
     const now = this.clock.now();
     const inWindow = this.history.filter((h) => now - h.t <= this.getSmoothMs());
     if (inWindow.length < 2) return "stable";
@@ -152,15 +180,17 @@ export class FatigueEngine {
     return "stable";
   }
 
-  // Zmierzone sekundy na poziom spadku (bezruchowe spadki, okno wygładzania).
+  // Zmierzone sekundy na poziom spadku (bezruchowe spadki, osobne okno
+  // pomiaru — zwykle dłuższe niż okno wygładzania, bo spadki są rzadsze).
   recoverySecondsPerLevel(): number | null {
     this.settle();
     const intervals: number[] = [];
     const now = this.clock.now();
+    const window = this.getRecoveryMs();
     for (let i = 1; i < this.history.length; i++) {
       const a = this.history[i - 1];
       const b = this.history[i];
-      if (now - b.t > this.getSmoothMs()) continue;
+      if (now - b.t > window) continue;
       if (b.moves !== 0) continue;
       const drop = a.level - b.level;
       if (drop <= 0) continue;
@@ -220,6 +250,7 @@ export class FatigueEngine {
   reset(): void {
     this.curLevel = 0;
     this.hasLevel = false;
+    this.burstStartLevel = null;
     this.history = [];
     this.motionSamples = [];
     this.levelChanges = 0;
