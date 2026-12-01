@@ -8,10 +8,12 @@ import {
 import type { Clock } from "./core/clock.js";
 import { systemClock } from "./core/clock.js";
 import { FatigueEngine } from "./core/engine.js";
-import { PaceTracker, type GamePace } from "./core/pace.js";
+import { PaceTracker } from "./core/pace.js";
+import { BlockTracker } from "./core/blocks.js";
 import { predict, type Prediction } from "./core/prediction.js";
 import { createGmcpCharStateAdapter } from "./adapters/gmcpCharState.js";
 import { createMapMoveAdapter } from "./adapters/mapMove.js";
+import { createRoomInfoAdapter } from "./adapters/roomInfo.js";
 import { createTextSignalsAdapter, type TextTriggers } from "./adapters/textSignals.js";
 import { createCharacterAdapter } from "./adapters/character.js";
 import { SettingsStore } from "./settings/store.js";
@@ -42,7 +44,6 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
   const clock = deps.clock ?? systemClock;
   const store = new SettingsStore(api.storage.character);
   let settings = store.load();
-  const savedPace = store.loadPace();
 
   const engine = new FatigueEngine({
     clock,
@@ -50,8 +51,9 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     smoothMs: () => settings.smoothMs,
     recoveryMs: () => settings.recoveryMs,
   });
-  const tracker = new PaceTracker(() => clock.now(), settings.paceSamples);
-  let paceName: GamePace | null = null;
+  const tracker = new PaceTracker(() => clock.now(), { maxSamples: settings.paceSamples });
+  const blockTracker = new BlockTracker(() => clock.now());
+  let savedPace = store.loadPace();
   let lastPaceSaveMs = clock.now();
   const history: HistoryPoint[] = [];
   let destroyed = false;
@@ -78,7 +80,6 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
   const chipTip = (api.ui.setTooltip(footerHandle?.element ?? chip.element, buildTooltip({
     level: engine.level,
     trend: engine.trend(),
-    paceName,
     prediction: computePrediction(),
   })) ?? null) as {
     update(card: unknown): void;
@@ -119,12 +120,6 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
 
   let popupHandle: { open(): Promise<void>; close(): void } | null = null;
 
-  function savedPaceSeconds(): number | null {
-    if (paceName === null) return null;
-    const hit = savedPace?.find((p) => p.pace === paceName);
-    return hit ? hit.medianSeconds : null;
-  }
-
   function computePrediction(): Prediction {
     // pełny szacunek drogi do ekstremum ze zmierzonych temp; liczba
     // zmienia się, gdy zmienią się współczynniki, nie z upływem czasu
@@ -133,7 +128,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
       trend: engine.trend(),
       mode: engine.workMode(),
       levelsPerLoc: engine.motionLevelsPerLocation(),
-      secPerLoc: tracker.secondsPerLocation() ?? savedPaceSeconds(),
+      secPerLoc: tracker.secondsPerLocation() ?? savedPace?.medianSeconds ?? null,
       riseSecPerLevel: engine.risingSecondsPerLevel(),
       recoverySecPerLevel: engine.recoverySecondsPerLevel(),
     });
@@ -144,11 +139,25 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     while (history.length > 0 && history[0].t < cutoff) history.shift();
   }
 
+  // Licznik blokad z rozliczania gmcp.room.info przenoszony do
+  // statystyk silnika (jedno źródło wartości dla zakładki statystyk).
+  let syncedBlocked = 0;
+  function syncBlocked(): void {
+    const n = blockTracker.blockedCount();
+    while (syncedBlocked < n) {
+      engine.noteBlockedMove();
+      syncedBlocked++;
+    }
+  }
+
   function maybeSavePace(force = false): void {
     const now = clock.now();
     if (!force && now - lastPaceSaveMs < PACE_SAVE_INTERVAL_MS) return;
+    const sample = tracker.windowStats();
+    if (sample === null) return;
     lastPaceSaveMs = now;
-    store.savePace(tracker.paceStats());
+    store.savePace(sample);
+    savedPace = sample; // zapas predykcji od razu z świeżego pomiaru
   }
 
   function refresh(): void {
@@ -177,14 +186,13 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
       clock.now(),
     );
     widgetHandle?.setContent?.(widget.element);
-    windowView.updateStats(engine.stats(), tracker.paceStats());
+    windowView.updateStats(engine.stats(), tracker.windowStats());
     // tooltip na koniec: starszy klient moze nie zwracac handle i jedynie
     // on nie moze zablokowac odswiezania pozostalych powierzchni
     chipTip?.update?.(
       buildTooltip({
         level: engine.level,
         trend: engine.trend(),
-        paceName,
         prediction,
       }),
     );
@@ -204,19 +212,18 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     noteMove: () => {
       engine.noteMapMove();
       tracker.noteMove();
+      blockTracker.noteMoveAttempt();
+      refresh();
+    },
+  });
+  const unsubRoomInfo = createRoomInfoAdapter(api.events, {
+    noteRoomInfo: (info) => {
+      blockTracker.noteRoomInfo(info);
+      syncBlocked();
       refresh();
     },
   });
   const unsubText = createTextSignalsAdapter(api.triggers as unknown as TextTriggers, {
-    setGamePace: (pace) => {
-      paceName = pace;
-      tracker.setGamePace(pace);
-      refresh();
-    },
-    noteBlockedMove: () => {
-      engine.noteBlockedMove();
-      refresh();
-    },
     // siedzenie i wstawanie: stan obserwowany, nie modelowany (docs/05)
     noteSit: () => refresh(),
     noteStand: () => refresh(),
@@ -224,8 +231,8 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
   const unsubCharacter = createCharacterAdapter(api.character, () => {
     engine.reset();
     tracker.reset();
+    blockTracker.reset();
     history.length = 0;
-    paceName = null;
     refresh();
   });
 
@@ -240,6 +247,8 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
   // odświeżanie co sekundę: statystyki, zapis tempa, odświeżenie
   // wyświetlania (liczby szacunków zmieniają się tylko ze współczynnikami)
   const interval = setInterval(() => {
+    blockTracker.settle(); // rozliczenie prób bez odpowiedzi gmcp.room.info
+    syncBlocked();
     maybeSavePace();
     refresh();
   }, 1000);
@@ -271,6 +280,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     clearInterval(interval);
     unsubGmcp();
     unsubMapMove();
+    unsubRoomInfo();
     unsubText();
     unsubCharacter();
     api.aliases.remove(aliasId);

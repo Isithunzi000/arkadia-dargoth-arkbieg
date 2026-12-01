@@ -2,9 +2,7 @@ import type { ArkBiegSettings } from "../settings/defaults.js";
 import { RANGES } from "../settings/defaults.js";
 import type { EngineStats } from "../core/engine.js";
 import { LEVEL_NAMES, trendBand } from "../core/levels.js";
-import type { GamePace } from "../core/pace.js";
-import { paceNoun } from "./tooltip.js";
-
+import type { PaceSample } from "../core/pace.js";
 export interface WindowCallbacks {
   onSettingsChange(settings: ArkBiegSettings): void;
   onRestoreDefaults(): void;
@@ -441,7 +439,7 @@ export class ArkBiegWindow {
     return row;
   }
 
-  updateStats(stats: EngineStats, paceStats: { pace: GamePace; medianSeconds: number; samples: number }[]): void {
+  updateStats(stats: EngineStats, pace: PaceSample | null): void {
     const map: Record<string, string> = {
       session: formatClock(stats.sessionMs),
       moves: `${stats.moves}`,
@@ -468,27 +466,22 @@ export class ArkBiegWindow {
     });
 
     this.paceList.textContent = "";
-    if (paceStats.length === 0) {
+    if (pace === null) {
       const empty = document.createElement("span");
       empty.style.color = "var(--popup-text-faint)";
       empty.textContent = "brak pomiarów";
       this.paceList.appendChild(empty);
       return;
     }
-    for (const p of paceStats) {
-      const row = document.createElement("div");
-      row.className = "arkbieg-stat";
-      row.style.display = "flex";
-      row.style.justifyContent = "space-between";
-      const name = document.createElement("span");
-      name.textContent = paceNoun(p.pace);
-      const val = document.createElement("span");
-      val.className = "arkbieg-stat__val";
-      val.style.textAlign = "right";
-      val.textContent = `${p.medianSeconds} s, pomiarów: ${p.samples}`;
-      row.appendChild(name);
-      row.appendChild(val);
-      this.paceList.appendChild(row);
-    }
+    const row = document.createElement("div");
+    row.className = "arkbieg-stat";
+    row.style.display = "flex";
+    row.style.justifyContent = "space-between";
+    const val = document.createElement("span");
+    val.className = "arkbieg-stat__val";
+    val.style.textAlign = "right";
+    val.textContent = `${pace.medianSeconds} s, pomiarów: ${pace.samples}`;
+    row.appendChild(val);
+    this.paceList.appendChild(row);
   }
 }

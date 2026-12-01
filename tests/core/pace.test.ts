@@ -1,50 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  GAME_PACES,
-  parsePaceFromLine,
-  PaceTracker,
-} from "../../src/arkbieg/core/pace.js";
+import { PaceTracker } from "../../src/arkbieg/core/pace.js";
 import { ManualClock } from "../../src/arkbieg/core/clock.js";
 
-test("tempa: lista zgodna z mechanika gry (move.ts klienta + razno)", () => {
-  assert.deepEqual([...GAME_PACES], [
-    "niespiesznie",
-    "marszem",
-    "truchtem",
-    "biegiem",
-    "szybkim biegiem",
-    "razno",
-  ]);
-});
-
-test("parsePaceFromLine: komunikat ruchu z kropka konczaca", () => {
-  assert.equal(parsePaceFromLine("Ruszasz marszem na polnoc."), "marszem");
-  assert.equal(parsePaceFromLine("Ruszasz truchtem na wschod."), "truchtem");
-  assert.equal(parsePaceFromLine("Ruszasz biegiem na zachod."), "biegiem");
-  assert.equal(
-    parsePaceFromLine("Ruszasz szybkim biegiem na poludnie."),
-    "szybkim biegiem",
-  );
-  assert.equal(parsePaceFromLine("Ruszasz niespiesznie na gore."), "niespiesznie");
-  assert.equal(parsePaceFromLine("Ruszasz razno na polnoc."), "razno");
-});
-
-test("parsePaceFromLine: odrzuca zablokowane ruchy (przecinek, brak kropki)", () => {
-  assert.equal(
-    parsePaceFromLine("Ruszasz biegiem na polnoc, lecz geste krzaki zatrzymuja cie."),
-    null,
-  );
-  assert.equal(parsePaceFromLine("Ruszasz biegiem na polnoc"), null);
-  assert.equal(parsePaceFromLine("Podazasz za kims na polnoc."), null);
-  assert.equal(parsePaceFromLine("Ruszasz marszem na polnoc. Cos innego."), null);
-});
-
-test("PaceTracker: mediana odstepow dla biezacego tempa", () => {
+test("tempo: mediana odstepow miedzy ruchami z okna czasowego", () => {
   const clock = new ManualClock(0);
   const p = new PaceTracker(() => clock.now());
-  p.setGamePace("marszem");
-  p.noteMove(); // ignorowane: brak poprzedniego ruchu
+  p.noteMove(); // pierwszy ruch nie ma poprzednika — bez odstępu
   for (const ms of [4000, 6000, 5000, 5000, 4000, 6000]) {
     clock.advance(ms);
     p.noteMove();
@@ -53,46 +15,57 @@ test("PaceTracker: mediana odstepow dla biezacego tempa", () => {
   assert.equal(p.secondsPerLocation(), 5);
 });
 
-test("PaceTracker: rozdziela probki per tempo gry", () => {
+test("tempo: odstepy zakonczone przed oknem nie wchodza do mediany", () => {
   const clock = new ManualClock(0);
   const p = new PaceTracker(() => clock.now());
-  p.setGamePace("marszem");
-  clock.advance(5000); p.noteMove();
-  clock.advance(5000); p.noteMove();
-  p.setGamePace("truchtem");
-  clock.advance(2000); p.noteMove();
-  clock.advance(2000); p.noteMove();
-  assert.equal(p.secondsPerLocation(), 2);
-  p.setGamePace("marszem");
-  assert.equal(p.secondsPerLocation(), 5);
+  p.noteMove();
+  clock.advance(30_000);
+  p.noteMove(); // odstęp 30 s, zakończony 60 s temu — poza oknem
+  clock.advance(60_000);
+  p.noteMove(); // odstęp 60 s, zakończony teraz — w oknie
+  assert.equal(p.secondsPerLocation(), 60);
 });
 
-test("PaceTracker: brak probek daje null (nie zgaduje)", () => {
-  const p = new PaceTracker(() => 0);
-  assert.equal(p.secondsPerLocation(), null);
-});
-
-test("PaceTracker: limit probek — najstarsze odpadaja", () => {
+test("tempo: brak pary ruchow w oknie daje null (nie zgaduje)", () => {
   const clock = new ManualClock(0);
-  const p = new PaceTracker(() => clock.now(), 5);
-  p.setGamePace("marszem");
+  const p = new PaceTracker(() => clock.now());
+  p.noteMove();
+  clock.advance(10_000);
+  p.noteMove(); // odstęp 10 s, zakończony 60 s temu — poza oknem
+  clock.advance(60_000);
+  assert.equal(p.secondsPerLocation(), null);
+  assert.equal(p.windowStats(), null);
+});
+
+test("tempo: limit probek — najstarsze odpadaja", () => {
+  const clock = new ManualClock(0);
+  const p = new PaceTracker(() => clock.now(), { maxSamples: 5 });
   for (let i = 0; i < 7; i++) {
     clock.advance(1000);
     p.noteMove();
   }
-  // 5 ostatnich interwalow po 1 s -> mediana 1
+  // 5 ostatnich interwałów po 1 s -> mediana 1
   assert.equal(p.secondsPerLocation(), 1);
 });
 
-test("PaceTracker: statystyki per tempo dla zakladki statystyk", () => {
+test("tempo: statystyki dla zakladki — mediana i liczba odstepow", () => {
   const clock = new ManualClock(0);
   const p = new PaceTracker(() => clock.now());
-  p.setGamePace("marszem");
-  clock.advance(4000); p.noteMove();
-  clock.advance(6000); p.noteMove();
-  const stats = p.paceStats();
-  assert.equal(stats.length, 1);
-  assert.equal(stats[0].pace, "marszem");
-  assert.equal(stats[0].medianSeconds, 5);
-  assert.equal(stats[0].samples, 2);
+  p.noteMove();
+  clock.advance(4000);
+  p.noteMove();
+  clock.advance(6000);
+  p.noteMove();
+  const stats = p.windowStats();
+  assert.deepEqual(stats, { medianSeconds: 5, samples: 2 });
+});
+
+test("tempo: reset czyści zgromadzone ruchy", () => {
+  const clock = new ManualClock(0);
+  const p = new PaceTracker(() => clock.now());
+  p.noteMove();
+  clock.advance(5000);
+  p.noteMove();
+  p.reset();
+  assert.equal(p.secondsPerLocation(), null);
 });

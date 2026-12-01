@@ -234,20 +234,28 @@ są bezpieczne; parsowane teksty gry i tak przychodzą jako ASCII.
    (np. timeout). Semantyka potwierdzona w źródłach klienta
    (`charStateStore.ts`).
 
-## Tempo ruchu — wzorzec parsowania z klienta (zweryfikowany)
+## Tempo ruchu — mediana odstępów mapMove z okna czasowego (od 1.0.10)
 
-Klient sam parsuje tempo komendą ruchu
-(`src/client/scripts/move.ts`):
+Tempo kroku to mediana odstępów między kolejnymi zdarzeniami
+`mapMove` z okna 45 s (odstęp liczy się, gdy jego koniec mieści się
+w oknie — ta sama semantyka co mediana odstępów ticków w silniku).
+Wzorce tekstowe „Ruszasz <tempo> na <dir>." wypadają całkowicie:
+diagonale łamały klasyczny wzorzec `[a-z]+` (client/scripts/move.ts łączy
+je dywizem `[A-Za-z\-]+`), a tempo z okna czasowego nie zależy od
+formy komunikatu wcale. Zapas po przeładowaniu: ostatnia dobra
+mediana zapisana per postać (magazyn klienta, klucz „pace").
 
-```
-/^Ruszasz (?:niespiesznie|marszem|truchtem|biegiem|szybkim biegiem) na (?<direction>[A-Za-z\-]+)\.$/
-```
+## Zablokowane próby ruchu — rozliczanie przez gmcp.room.info (od 1.0.10)
 
-ArkBieg stosuje ten sam kształt wzorca, poszerzony o `razno`
-(6. tempo z logów: 2553× `razno`, docs/03). Zablokowane ruchy
-(wzorce z `teamBlockers.ts`/`labyrinth.ts`): „Ruszasz …, lecz …"
-— bez zmiany lokacji, brak `mapMove`; dopasowanie wyłącznie pełnego
-„Ruszasz <tempo> na <dir>." z kropką kończącą eliminuje je.
+`mapMove` strzela optymistycznie przy wysłaniu komendy — także dla
+ruchów zablokowanych (bez zmiany lokacji). Autorytetem jest pakiet
+`gmcp.room.info` (tożsamość lokacji ze współrzędnych mapy
+`map{x,y,z,domain,id}`): zmiana lokacji potwierdza dokładnie jeden
+krok, nadmiar oczekujących prób nad jedną zmianą to ruchy bez skutku;
+ta sama lokacja rozlicza wszystkie oczekujące próby jako zablokowane.
+Backstop: próba bez żadnej odpowiedzi rozliczana po 5 s z tyknięcia
+co 1 s. Wzorzek tekstowy `, lecz …zatrzymują cię.` wypada (nie
+łapie wszystkich blokad i dublowałby rozliczanie).
 
 ## Pełny dokument GMCP w projekcie
 

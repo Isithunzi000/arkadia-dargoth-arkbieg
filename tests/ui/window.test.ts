@@ -177,9 +177,7 @@ const STATS: EngineStats = {
 
 test("okno: statystyki - etykiety i wartosci wyrownane do prawej", () => {
   const { win } = setup();
-  win.updateStats(STATS, [
-    { pace: "marszem", medianSeconds: 5, samples: 20 },
-  ]);
+  win.updateStats(STATS, { medianSeconds: 5, samples: 20 });
   win.showTab("stats");
   const html = win.element.textContent ?? "";
   for (const label of [
@@ -200,7 +198,7 @@ test("okno: statystyki - etykiety i wartosci wyrownane do prawej", () => {
 
 test("okno: histogram czasu na poziomach", () => {
   const { win } = setup();
-  win.updateStats(STATS, []);
+  win.updateStats(STATS, null);
   const bars = win.element.querySelectorAll(".arkbieg-hist__bar");
   assert.equal(bars.length, 10);
   assert.equal((bars[0] as HTMLElement).style.height, "32.3%"); // 100s z sumy 310s
@@ -208,15 +206,14 @@ test("okno: histogram czasu na poziomach", () => {
 
 test("okno: tempo kroku w statystykach", () => {
   const { win } = setup();
-  win.updateStats(STATS, [
-    { pace: "marszem", medianSeconds: 5, samples: 20 },
-    { pace: "biegiem", medianSeconds: 2.5, samples: 12 },
-  ]);
+  win.updateStats(STATS, { medianSeconds: 5, samples: 20 });
   win.showTab("stats");
   const html = win.element.textContent ?? "";
-  assert.ok(html.includes("marsz"));
   assert.ok(html.includes("5 s"));
-  assert.ok(html.includes("bieg"));
+  assert.ok(html.includes("pomiarów: 20"));
+  // bez pomiarów — jednoznaczny komunikat
+  win.updateStats(STATS, null);
+  assert.ok((win.element.textContent ?? "").includes("brak pomiarów"));
 });
 
 test("okno: tooltipy podpiete dla wierszy ustawien", () => {

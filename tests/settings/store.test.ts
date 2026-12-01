@@ -65,16 +65,16 @@ test("magazyn: zapis i odczyt zmierzonego tempa kroku", () => {
   const a = createMockStore();
   const store = new SettingsStore(a.store);
   assert.equal(store.loadPace(), null);
-  const pace = [
-    { pace: "marszem", medianSeconds: 5, samples: 12 },
-    { pace: "biegiem", medianSeconds: 2.5, samples: 30 },
-  ];
+  const pace = { medianSeconds: 5, samples: 12 };
   store.savePace(pace);
   assert.deepEqual(store.loadPace(), pace);
 });
 
-test("magazyn: uszkodzony zapis tempa daje null (nie zgaduje)", () => {
+test("magazyn: stary zapis per tempo i uszkodzone dane daja null (nie zgaduje)", () => {
   const a = createMockStore();
+  // stary kształt: lista per tempo gry — niezgodny z obecnym, odrzucany
+  a.raw.set("pace", [{ pace: "marszem", medianSeconds: 5, samples: 12 }]);
+  assert.equal(new SettingsStore(a.store).loadPace(), null);
   a.raw.set("pace", { blabla: 1 });
   assert.equal(new SettingsStore(a.store).loadPace(), null);
   a.raw.set("pace", "marszem");

@@ -175,7 +175,7 @@ async function setup(startMs = 0, opts: { legacyTooltip?: boolean } = {}) {
 test("integracja: metadane pluginu", async () => {
   const { info } = await setup();
   assert.equal(info.name, "ArkBieg");
-  assert.equal(info.version, "1.0.9");
+  assert.equal(info.version, "1.0.10");
 });
 
 test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
@@ -185,21 +185,31 @@ test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
 });
 
 test("integracja: pelny scenariusz sesji — ruch, tempo, wzrost, blokada", async () => {
-  const { api, footer, clock, widget } = await setup();
-  // tempo gry z komunikatu
-  (api as any).triggers.fire("Ruszasz marszem na polnoc.");
-  clock.advance(25_000);
+  const { api, footer, clock, widget, popup } = await setup();
+  const room = (x: number) => ({ map: { x, y: 0, z: 0 } });
+  // kroki potwierdzane zmiana lokacji — tempo z odstepow mapMove
   (api as any).events.emit("mapMove", {});
+  (api as any).events.emit("gmcp.room.info", room(1));
   clock.advance(5000);
   (api as any).events.emit("mapMove", {});
+  (api as any).events.emit("gmcp.room.info", room(2));
+  clock.advance(5000);
+  (api as any).events.emit("mapMove", {});
+  (api as any).events.emit("gmcp.room.info", room(3));
   (api as any).events.emit("gmcp.char.state", { fatigue: 4 });
   clock.advance(5000);
   (api as any).events.emit("gmcp.char.state", { fatigue: 5 });
   const val = footer.element?.querySelector(".chip__val");
   assert.ok(val?.textContent?.startsWith("(5/9)"));
   assert.ok(val?.textContent?.includes("za ~")); // slowna predykcja
-  // zablokowany ruch
-  (api as any).triggers.fire("Ruszasz marszem na polnoc, lecz geste krzaki zatrzymuja cie.");
+  // zablokowany ruch: proba bez zmiany lokacji
+  (api as any).events.emit("mapMove", {});
+  (api as any).events.emit("gmcp.room.info", room(3)); // ta sama lokacja
+  const winEl = (popup.cfg as any).createContent() as HTMLElement;
+  const row = Array.from(winEl.querySelectorAll(".arkbieg-stat")).find((r) =>
+    (r.textContent ?? "").includes("Zablokowane próby ruchu"),
+  );
+  assert.ok((row?.textContent ?? "").includes("1"));
   // widżet ma historię segmentów
   assert.ok((widget.element?.textContent ?? "").length > 0);
 });
@@ -238,10 +248,12 @@ test("integracja: destroy zdejmuje nasluchy, triggery i aliasy", async () => {
   const { api } = await setup();
   assert.equal((api as any).events.listenerCount("gmcp.char.state"), 1);
   assert.equal((api as any).events.listenerCount("mapMove"), 1);
-  assert.ok((api as any).triggers.count() >= 4);
+  assert.equal((api as any).events.listenerCount("gmcp.room.info"), 1);
+  assert.ok((api as any).triggers.count() >= 2);
   destroy();
   assert.equal((api as any).events.listenerCount("gmcp.char.state"), 0);
   assert.equal((api as any).events.listenerCount("mapMove"), 0);
+  assert.equal((api as any).events.listenerCount("gmcp.room.info"), 0);
   assert.equal((api as any).triggers.count(), 0);
   assert.equal((api as any).aliases.count(), 0);
 });

@@ -9,7 +9,6 @@ export interface KeyValueStoreLike {
 }
 
 export interface PaceStat {
-  pace: string;
   medianSeconds: number;
   samples: number;
 }
@@ -37,26 +36,24 @@ export class SettingsStore {
 
   // Zmierzone tempo kroku — zapisane per postać, używane jako zapas
   // predykcji po przeładowaniu, zanim narosną świeże próbki.
-  savePace(stats: PaceStat[]): void {
-    this.character.set(PACE_KEY, stats);
+  // Stary zapis (lista per tempo gry) jest niezgodny z obecnym kształtem
+  // i daje null — plugin nie zgaduje z danych innego formatu.
+  savePace(stat: PaceStat): void {
+    this.character.set(PACE_KEY, stat);
   }
 
-  loadPace(): PaceStat[] | null {
+  loadPace(): PaceStat | null {
     const raw = this.character.get<unknown>(PACE_KEY, undefined);
-    if (!Array.isArray(raw)) return null;
-    const out: PaceStat[] = [];
-    for (const item of raw) {
-      if (
-        item === null ||
-        typeof item !== "object" ||
-        typeof (item as PaceStat).pace !== "string" ||
-        typeof (item as PaceStat).medianSeconds !== "number" ||
-        typeof (item as PaceStat).samples !== "number"
-      ) {
-        return null;
-      }
-      out.push(item as PaceStat);
+    if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const stat = raw as PaceStat;
+    if (
+      typeof stat.medianSeconds !== "number" ||
+      !Number.isFinite(stat.medianSeconds) ||
+      typeof stat.samples !== "number" ||
+      !Number.isFinite(stat.samples)
+    ) {
+      return null;
     }
-    return out;
+    return stat;
   }
 }
