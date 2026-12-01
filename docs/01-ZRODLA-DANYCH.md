@@ -254,7 +254,7 @@ ruchów zablokowanych (bez zmiany lokacji). Autorytetem jest pakiet
 krok, nadmiar oczekujących prób nad jedną zmianą to ruchy bez skutku;
 ta sama lokacja rozlicza wszystkie oczekujące próby jako zablokowane.
 Backstop: próba bez żadnej odpowiedzi rozliczana po 5 s z tyknięcia
-co 1 s. Wzorzek tekstowy `, lecz …zatrzymują cię.` wypada (nie
+co 1 s. Wzorzec tekstowy `, lecz …zatrzymują cię.` wypada (nie
 łapie wszystkich blokad i dublowałby rozliczanie).
 
 ## Pełny dokument GMCP w projekcie
