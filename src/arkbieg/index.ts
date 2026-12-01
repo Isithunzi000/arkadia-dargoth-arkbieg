@@ -126,9 +126,8 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
   }
 
   function computePrediction(): Prediction {
-    // odliczanie od ostatniej zmiany poziomu — czas tyka co sekundę
-    // mimo że tempo nie zmienia się między tickami gry
-    const anchor = engine.lastLevelChangeMs();
+    // pełny szacunek drogi do ekstremum ze zmierzonych temp; liczba
+    // zmienia się, gdy zmienią się współczynniki, nie z upływem czasu
     return predict({
       level: engine.level,
       trend: engine.trend(),
@@ -137,7 +136,6 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
       secPerLoc: tracker.secondsPerLocation() ?? savedPaceSeconds(),
       riseSecPerLevel: engine.risingSecondsPerLevel(),
       recoverySecPerLevel: engine.recoverySecondsPerLevel(),
-      sinceChangeMs: anchor !== null ? clock.now() - anchor : null,
     });
   }
 
@@ -239,7 +237,8 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     history.push({ t: clock.now(), level: engine.level });
   }
 
-  // liczniki czasowe (regeneracja, predykcja) tykają co sekundę
+  // odświeżanie co sekundę: statystyki, zapis tempa, odświeżenie
+  // wyświetlania (liczby szacunków zmieniają się tylko ze współczynnikami)
   const interval = setInterval(() => {
     maybeSavePace();
     refresh();

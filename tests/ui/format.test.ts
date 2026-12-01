@@ -99,14 +99,24 @@ test("chip: wartosci spoza zakresu zaciskane", () => {
   assert.equal(chipText({ level: -2, prediction: { kind: "none" } }), "(0/9)");
 });
 
-test("ton: spoczynek ukrywa chip", () => {
+test("ton: ukrycie tylko przy pelnym wypoczynku w bezruchu", () => {
+  // poziom 0/9 + brak zmian + bezruch — nic do pokazania
   assert.equal(
-    chipTone({ level: 1, trend: "stable", mode: "stationary", warningLevel: 6, hideChipAtRest: true }),
+    chipTone({ level: 0, trend: "stable", mode: "stationary", warningLevel: 6, hideChipAtRest: true }),
     "hidden",
   );
-  // ten sam poziom w ruchu - chip widoczny
+  // regeneracja na niskim poziomie jest widoczna — to wlasnie stan bezruchowy
   assert.equal(
-    chipTone({ level: 1, trend: "stable", mode: "motion", warningLevel: 6, hideChipAtRest: true }),
+    chipTone({ level: 1, trend: "stable", mode: "stationary", warningLevel: 6, hideChipAtRest: true }),
+    "ok",
+  );
+  assert.equal(
+    chipTone({ level: 2, trend: "falling", mode: "stationary", warningLevel: 6, hideChipAtRest: true }),
+    "ok",
+  );
+  // poziom zerowy w ruchu — widoczny
+  assert.equal(
+    chipTone({ level: 0, trend: "stable", mode: "motion", warningLevel: 6, hideChipAtRest: true }),
     "ok",
   );
 });
@@ -125,9 +135,9 @@ test("ton: blokada w zasiegu predykcji albo poziom 8+", () => {
   );
 });
 
-test("ton: wylaczona kontekstowa widocznosc - poziom 1 widoczny tez w bezruchu", () => {
+test("ton: wylaczona kontekstowa widocznosc - poziom 0 widoczny tez w bezruchu", () => {
   assert.equal(
-    chipTone({ level: 1, trend: "stable", mode: "stationary", warningLevel: 6, hideChipAtRest: false }),
+    chipTone({ level: 0, trend: "stable", mode: "stationary", warningLevel: 6, hideChipAtRest: false }),
     "ok",
   );
 });

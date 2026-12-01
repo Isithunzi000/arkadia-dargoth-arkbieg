@@ -175,7 +175,7 @@ async function setup(startMs = 0, opts: { legacyTooltip?: boolean } = {}) {
 test("integracja: metadane pluginu", async () => {
   const { info } = await setup();
   assert.equal(info.name, "ArkBieg");
-  assert.equal(info.version, "1.0.8");
+  assert.equal(info.version, "1.0.9");
 });
 
 test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
@@ -259,13 +259,19 @@ test("integracja: stopka aktualizowana wylacznie przez uchwyt klienta", async ()
   assert.ok(last.querySelector(".chip__val")?.textContent?.includes("(5/9)"));
 });
 
-test("integracja: przy niskim zmeczeniu w bezruchu stopka ukryta przez uchwyt", async () => {
+test("integracja: przy pelnym wypoczynku w bezruchu stopka ukryta przez uchwyt", async () => {
   const { api, footer, clock } = await setup();
-  (api as any).events.emit("gmcp.char.state", { fatigue: 1 });
+  (api as any).events.emit("gmcp.char.state", { fatigue: 0 });
   // drugi, identyczny odczyt po oknie usredniania: trend stabilny, bezruch
   clock.advance(50_000);
-  (api as any).events.emit("gmcp.char.state", { fatigue: 1 });
+  (api as any).events.emit("gmcp.char.state", { fatigue: 0 });
   assert.equal(footer.lastVisible, false);
+});
+
+test("integracja: regeneracja na niskim poziomie widoczna w stopce", async () => {
+  const { api, footer } = await setup();
+  (api as any).events.emit("gmcp.char.state", { fatigue: 2 });
+  assert.equal(footer.lastVisible, true);
 });
 
 test("integracja: widzet aktualizowany wylacznie przez uchwyt klienta", async () => {

@@ -11,7 +11,6 @@ test("ruch + wzrost: lokacje i czas do calkowitego wycienczenia", () => {
     secPerLoc: 3.5,
     riseSecPerLevel: null,
     recoverySecPerLevel: null,
-    sinceChangeMs: 0,
   });
   assert.equal(r.kind, "rise-motion");
   if (r.kind !== "rise-motion") return;
@@ -19,7 +18,9 @@ test("ruch + wzrost: lokacje i czas do calkowitego wycienczenia", () => {
   assert.equal(r.secToBlock, 70_000); // 20 lok * 3.5 s
 });
 
-test("ruch + wzrost: odliczanie z pozostalego czasu od zmiany poziomu", () => {
+test("ruch + wzrost: pelny szacunek nie zalezy od momentu obserwacji", () => {
+  // szacunek opisuje cala droge z biezacego poziomu do ekstremum;
+  // uplyw czasu na tym samym poziomie go nie skraca
   const r = predict({
     level: 7,
     trend: "rising",
@@ -28,39 +29,6 @@ test("ruch + wzrost: odliczanie z pozostalego czasu od zmiany poziomu", () => {
     secPerLoc: 3.5,
     riseSecPerLevel: null,
     recoverySecPerLevel: null,
-    sinceChangeMs: 20_000, // minelo 20 s od zmiany
-  });
-  assert.equal(r.kind, "rise-motion");
-  if (r.kind !== "rise-motion") return;
-  assert.equal(r.secToBlock, 50_000); // 70 s - 20 s
-});
-
-test("ruch + wzrost: odliczanie nie spada ponizej 1 s", () => {
-  const r = predict({
-    level: 7,
-    trend: "rising",
-    mode: "motion",
-    levelsPerLoc: 0.1,
-    secPerLoc: 3.5,
-    riseSecPerLevel: null,
-    recoverySecPerLevel: null,
-    sinceChangeMs: 69_500,
-  });
-  assert.equal(r.kind, "rise-motion");
-  if (r.kind !== "rise-motion") return;
-  assert.equal(r.secToBlock, 1_000);
-});
-
-test("ruch + wzrost: nieznany punkt odniesienia - pelny szacunek", () => {
-  const r = predict({
-    level: 7,
-    trend: "rising",
-    mode: "motion",
-    levelsPerLoc: 0.1,
-    secPerLoc: 3.5,
-    riseSecPerLevel: null,
-    recoverySecPerLevel: null,
-    sinceChangeMs: null,
   });
   assert.equal(r.kind, "rise-motion");
   if (r.kind !== "rise-motion") return;
@@ -76,7 +44,6 @@ test("ruch + wzrost: brak zmierzonego tempa -> brak predykcji", () => {
     secPerLoc: null,
     riseSecPerLevel: null,
     recoverySecPerLevel: null,
-    sinceChangeMs: 0,
   });
   assert.equal(r.kind, "none");
 });
@@ -90,7 +57,6 @@ test("bezruch + wzrost: czas do calkowitego wycienczenia", () => {
     secPerLoc: 4,
     riseSecPerLevel: 40_000,
     recoverySecPerLevel: null,
-    sinceChangeMs: 0,
   });
   assert.equal(r.kind, "rise-stationary");
   if (r.kind !== "rise-stationary") return;
@@ -98,23 +64,7 @@ test("bezruch + wzrost: czas do calkowitego wycienczenia", () => {
   assert.equal(r.secToBlock, 120_000);
 });
 
-test("bezruch + wzrost: odliczanie zmniejsza pozostaly czas", () => {
-  const r = predict({
-    level: 6,
-    trend: "rising",
-    mode: "stationary",
-    levelsPerLoc: null,
-    secPerLoc: 4,
-    riseSecPerLevel: 40_000,
-    recoverySecPerLevel: null,
-    sinceChangeMs: 30_000,
-  });
-  assert.equal(r.kind, "rise-stationary");
-  if (r.kind !== "rise-stationary") return;
-  assert.equal(r.secToBlock, 90_000);
-});
-
-test("regeneracja: licznik do pelnego wypoczecia z odliczaniem", () => {
+test("regeneracja: licznik do pelnego wypoczecia", () => {
   const r = predict({
     level: 5,
     trend: "falling",
@@ -123,11 +73,10 @@ test("regeneracja: licznik do pelnego wypoczecia z odliczaniem", () => {
     secPerLoc: null,
     riseSecPerLevel: null,
     recoverySecPerLevel: 10_000,
-    sinceChangeMs: 20_000,
   });
   assert.equal(r.kind, "recovery");
   if (r.kind !== "recovery") return;
-  assert.equal(r.secToFull, 30_000); // 5*10 s - 20 s
+  assert.equal(r.secToFull, 50_000); // 5 * 10 s
 });
 
 test("regeneracja: brak zmierzonego tempa -> nie zgaduje", () => {
@@ -139,27 +88,10 @@ test("regeneracja: brak zmierzonego tempa -> nie zgaduje", () => {
     secPerLoc: null,
     riseSecPerLevel: null,
     recoverySecPerLevel: null,
-    sinceChangeMs: 0,
   });
   assert.equal(r.kind, "recovery");
   if (r.kind !== "recovery") return;
   assert.equal(r.secToFull, null);
-});
-
-test("regeneracja: odliczanie nie spada ponizej 1 s", () => {
-  const r = predict({
-    level: 5,
-    trend: "falling",
-    mode: "stationary",
-    levelsPerLoc: null,
-    secPerLoc: null,
-    riseSecPerLevel: null,
-    recoverySecPerLevel: 10_000,
-    sinceChangeMs: 49_500,
-  });
-  assert.equal(r.kind, "recovery");
-  if (r.kind !== "recovery") return;
-  assert.equal(r.secToFull, 1_000);
 });
 
 test("poziom zerowy: brak predykcji", () => {
@@ -171,7 +103,6 @@ test("poziom zerowy: brak predykcji", () => {
     secPerLoc: null,
     riseSecPerLevel: null,
     recoverySecPerLevel: 10_000,
-    sinceChangeMs: 0,
   });
   assert.equal(r.kind, "none");
 });

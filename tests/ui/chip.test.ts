@@ -54,7 +54,7 @@ test("chip: kierunek obok ikony - strzalki i kropka", () => {
 test("chip: ukrycie czysci tez kierunek", () => {
   const view = new ChipView(() => undefined);
   view.update({
-    level: 1, trend: "stable", mode: "stationary",
+    level: 0, trend: "stable", mode: "stationary",
     prediction: { kind: "none" }, warningLevel: 6, hideChipAtRest: true,
   });
   const dir = view.element.querySelector(".arkbieg-chip__dir");
@@ -108,10 +108,10 @@ test("chip: pasek pokazuje poziom w procentach wypelnienia", () => {
   assert.equal(fill.style.width, "0%");
 });
 
-test("chip: spoczynek na poziomie 0-2 czysci wartosc i chowa element", () => {
+test("chip: spoczynek na poziomie 0/9 czysci wartosc i chowa element", () => {
   const view = new ChipView(() => undefined);
   view.update({
-    level: 1, trend: "stable", mode: "stationary",
+    level: 0, trend: "stable", mode: "stationary",
     prediction: { kind: "none" }, warningLevel: 6, hideChipAtRest: true,
   });
   const val = view.element.querySelector(".chip__val");
@@ -124,7 +124,7 @@ test("chip: spoczynek na poziomie 0-2 czysci wartosc i chowa element", () => {
 test("chip: powrot ze spoczynku pokazuje element z powrotem", () => {
   const view = new ChipView(() => undefined);
   view.update({
-    level: 1, trend: "stable", mode: "stationary",
+    level: 0, trend: "stable", mode: "stationary",
     prediction: { kind: "none" }, warningLevel: 6, hideChipAtRest: true,
   });
   assert.equal(view.element.style.display, "none");

@@ -60,13 +60,6 @@ export class FatigueEngine {
     return this.curLevel;
   }
 
-  // Czas ostatniej zmiany poziomu (ms wg zegara silnika); null przed
-  // pierwszym odczytem lub po resecie. Punkt odniesienia odliczania
-  // predykcji do ekstremum.
-  lastLevelChangeMs(): number | null {
-    return this.lastChangeMs;
-  }
-  private lastChangeMs: number | null = null;
   private history: LevelEvent[] = [];
   private motionSamples: { levels: number; moves: number }[] = [];
 
@@ -164,7 +157,6 @@ export class FatigueEngine {
       this.curLevel = lvl;
       this.hasLevel = true;
       this.maxLevel = lvl;
-      this.lastChangeMs = this.clock.now();
       this.history.push({ t: this.clock.now(), level: lvl, moves: 0 });
       this.movesSinceSet = 0;
       return;
@@ -173,7 +165,6 @@ export class FatigueEngine {
     const prev = this.curLevel;
     this.levelChanges++;
     this.curLevel = lvl;
-    this.lastChangeMs = this.clock.now();
     if (lvl > this.maxLevel) this.maxLevel = lvl;
     if (lvl === 9) this.blocks9++;
     if (lvl === 0 && prev > 0) this.fullRecoveries++;
@@ -308,7 +299,6 @@ export class FatigueEngine {
     this.burstStartLevel = null;
     this.history = [];
     this.motionSamples = [];
-    this.lastChangeMs = null;
     this.levelChanges = 0;
     this.maxLevel = 0;
     this.blocks9 = 0;

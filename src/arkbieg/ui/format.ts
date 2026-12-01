@@ -74,10 +74,12 @@ export interface ChipToneInput {
 
 // Widoczność kontekstowa i barwa chipu (kropka + obwódka niosą kolor).
 export function chipTone(input: ChipToneInput): ChipTone {
+  // Ukrycie wyłącznie przy pełnym wypoczynku w bezruchu — regeneracja
+  // to stan bezruchowy i właśnie wtedy wskaźnik ma być widoczny.
   if (
     input.hideChipAtRest &&
     input.mode === "stationary" &&
-    input.level <= 2 &&
+    input.level <= 0 &&
     input.trend === "stable"
   ) {
     return "hidden";

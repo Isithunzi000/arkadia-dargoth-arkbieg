@@ -87,9 +87,9 @@ const STEP_ROWS: StepRowDef[] = [
 const CHECK_ROWS: { key: "hideChipAtRest"; label: string; tooltip: string }[] = [
   {
     key: "hideChipAtRest",
-    label: "Ukrywaj wskaźnik przy niskim zmęczeniu",
+    label: "Ukrywaj wskaźnik w pełni wypoczęty",
     tooltip:
-      "Gdy zmęczenie wynosi 0–2 i stoisz w miejscu, wskaźnik w stopce znika, żeby nie zasłaniać innych elementów.",
+      "Gdy zmęczenie wynosi 0/9 i stoisz w miejscu, wskaźnik w stopce znika, żeby nie zasłaniać innych elementów. Przy każdym poziomie powyżej zera wskaźnik jest zawsze widoczny.",
   },
 ];
 

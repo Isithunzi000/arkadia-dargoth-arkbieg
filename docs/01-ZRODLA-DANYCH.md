@@ -88,8 +88,9 @@ Analiza 576 sesji (ruch.tsv + surowe logi):
   czasowa („za ~40 s: całkowicie wycieńczony"). Postać w ruchu + wzrost
   → predykcja ruchowa („za ~12 lokacji ~40 s: całkowicie wycieńczony"),
   czas wyprowadzany z niej (lokacje × tempo). Spadek poziomu → licznik
-  regeneracji czasowy, ruch bez znaczenia. Czas odliczany od ostatniej
-  zmiany poziomu, tyka co sekundę (clamp dolny 1 s). Przełączanie trybu z histerezą (stan
+  regeneracji czasowy, ruch bez znaczenia. Czas to pełny szacunek drogi
+  do ekstremum (1.0.9) — upływ nie skraca estymaty zawierającej całą
+  drogę. Przełączanie trybu z histerezą (stan
   ruchu z okna od ostatniego `mapMove`), inaczej
   chip skacze między trybami przy chwilowym postoju. W trybie
   stacjonarnym ticki są impulsowe (rundy walki) — wygładzanie w oknie

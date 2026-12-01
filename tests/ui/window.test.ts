@@ -39,7 +39,7 @@ test("okno: wiersze ustawien z etykietami i zakresami", () => {
   assert.ok(labels.includes("Ostrzegaj od poziomu"));
   assert.ok(labels.includes("Jak długo liczyć ruch po zatrzymaniu"));
   assert.ok(labels.includes("Jak długo uśredniać odczyt w bezruchu"));
-  assert.ok(labels.includes("Ukrywaj wskaźnik przy niskim zmęczeniu"));
+  assert.ok(labels.includes("Ukrywaj wskaźnik w pełni wypoczęty"));
   const html = win.element.innerHTML;
   assert.ok(html.includes("dozwolone: 3–8"));
   assert.ok(html.includes("dozwolone: 5–60 s (co 5 s)"));
