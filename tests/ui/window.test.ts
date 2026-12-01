@@ -40,7 +40,6 @@ test("okno: wiersze ustawien z etykietami i zakresami", () => {
   assert.ok(labels.includes("Zasięg prognozy"));
   assert.ok(labels.includes("Jak długo liczyć ruch po zatrzymaniu"));
   assert.ok(labels.includes("Jak długo uśredniać odczyt w bezruchu"));
-  assert.ok(labels.includes("Pokazuj widżet"));
   assert.ok(labels.includes("Ukrywaj wskaźnik przy niskim zmęczeniu"));
   const html = win.element.innerHTML;
   assert.ok(html.includes("dozwolone: 3–8"));
@@ -65,7 +64,7 @@ test("okno: uklad wierszy - etykieta nad kontrolkami, bez rozciagania", () => {
     assert.ok(controls.textContent?.includes("dozwolone"));
   }
   const checkRows = win.element.querySelectorAll(".arkbieg-row--check");
-  assert.equal(checkRows.length, 2);
+  assert.equal(checkRows.length, 1);
   for (const r of Array.from(checkRows)) {
     const row = r as HTMLElement;
     assert.equal(row.style.flexDirection, "row");
@@ -123,12 +122,10 @@ test("okno: zaciskanie krokow do zakresow", () => {
 test("okno: checkbox zmienia ustawienie", () => {
   const { win, changed } = setup();
   const checks = win.element.querySelectorAll(".arkbieg-check input");
-  (checks[0] as HTMLInputElement).click(); // showWidget false
-  const s = changed[0] as { showWidget: boolean };
-  assert.equal(s.showWidget, false);
-  (checks[1] as HTMLInputElement).click(); // hideChipAtRest false
-  const s2 = changed[1] as { hideChipAtRest: boolean };
-  assert.equal(s2.hideChipAtRest, false);
+  assert.equal(checks.length, 1); // tylko ukrywanie wskaznika przy odpoczynku
+  (checks[0] as HTMLInputElement).click(); // hideChipAtRest false
+  const s = changed[0] as { hideChipAtRest: boolean };
+  assert.equal(s.hideChipAtRest, false);
 });
 
 test("okno: przywroc domyslne", () => {
@@ -156,13 +153,15 @@ test("okno: legenda skali 0-9 na dole", () => {
   assert.ok(text.includes("blokada ruchu"));
 });
 
-test("okno: dopisek o widzecie", () => {
+test("okno: opis wlaczania widzetu zamiast bezuzytecznego checkboxa", () => {
   const { win } = setup();
-  assert.ok(
-    win.element.textContent?.includes(
-      "Małe okienko z przebiegiem zmęczenia włącza się powyżej",
-    ),
-  );
+  const info = win.element.querySelector(".arkbieg-widgetinfo");
+  assert.ok(info);
+  const text = info?.textContent ?? "";
+  assert.ok(text.includes("Widżety")); // menu klienta
+  assert.ok(text.includes("ArkBieg")); // pozycja w menu
+  // zero sladow po starym checkboxie
+  assert.equal(win.element.textContent?.includes("Pokazuj widżet"), false);
 });
 
 const STATS: EngineStats = {
@@ -224,7 +223,7 @@ test("okno: tempo kroku w statystykach", () => {
 
 test("okno: tooltipy podpiete dla wierszy ustawien", () => {
   const { win, tooltips } = setup();
-  assert.ok(tooltips.length >= 6); // 4 wiersze krokowe + 2 checkboxy
+  assert.ok(tooltips.length >= 5); // 4 wiersze krokowe + 1 checkbox
   const cards = tooltips.map((t) => t.card) as { click?: string }[];
   assert.ok(cards.every((c) => c !== null && c !== undefined));
 });

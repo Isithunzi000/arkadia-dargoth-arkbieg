@@ -52,20 +52,10 @@ const RISE_MOTION: Prediction = {
   secToBlock: 70_000,
 };
 
-test("widzet: wylaczony - element oprozniony (klient ukrywa plate)", () => {
+test("widzet: bez historii pokazuje stan i pusty tor", () => {
   const w = new WidgetView();
   w.update(
-    { visible: false, level: 3, trend: "stable", prediction: { kind: "none" }, history: [{ t: NOW, level: 3 }] },
-    NOW,
-  );
-  assert.equal(w.element.childNodes.length, 0);
-  assert.equal(w.element.textContent, "");
-});
-
-test("widzet: wlaczony bez historii pokazuje stan i pusty tor", () => {
-  const w = new WidgetView();
-  w.update(
-    { visible: true, level: 0, trend: "stable", prediction: { kind: "none" }, history: [] },
+    { level: 0, trend: "stable", prediction: { kind: "none" }, history: [] },
     NOW,
   );
   const head = w.element.querySelector(".arkbieg-widget__head");
@@ -80,7 +70,7 @@ test("widzet: naglowek z poziomem i predykcja", () => {
   const w = new WidgetView();
   w.update(
     {
-      visible: true, level: 7, trend: "rising", prediction: RISE_MOTION,
+      level: 7, trend: "rising", prediction: RISE_MOTION,
       history: [{ t: NOW, level: 7 }],
     },
     NOW,
@@ -96,7 +86,7 @@ test("widzet: 60 segmentow z kolorami ze skali", () => {
   const w = new WidgetView();
   w.update(
     {
-      visible: true, level: 7, trend: "rising", prediction: RISE_MOTION,
+      level: 7, trend: "rising", prediction: RISE_MOTION,
       history: [{ t: NOW, level: 7 }],
     },
     NOW,
@@ -112,7 +102,7 @@ test("widzet: hover segmentu pokazuje poziom i godzine", () => {
   const t = NOW - 5000;
   w.update(
     {
-      visible: true, level: 7, trend: "rising", prediction: RISE_MOTION,
+      level: 7, trend: "rising", prediction: RISE_MOTION,
       history: [{ t, level: 7 }],
     },
     NOW,
@@ -130,7 +120,7 @@ test("widzet: hover segmentu pokazuje poziom i godzine", () => {
 test("widzet: segment bez danych - tor z gestej mgly, bez koloru skali", () => {
   const w = new WidgetView();
   w.update(
-    { visible: true, level: 7, trend: "rising", prediction: RISE_MOTION, history: [] },
+    { level: 7, trend: "rising", prediction: RISE_MOTION, history: [] },
     NOW,
   );
   const segs = w.element.querySelectorAll(".arkbieg-seg");

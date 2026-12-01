@@ -13,8 +13,21 @@ function createMockApi(opts: { legacyTooltip?: boolean } = {}) {
   const aliases: { id: string; pattern: RegExp; callback: () => boolean }[] = [];
   const charListeners = new Set<(name: string | null) => void>();
   const storeMap = new Map<string, unknown>();
-  const footer = { element: null as HTMLElement | null, setContent: (c: Node) => { footer.element = c as HTMLElement; }, remove: () => { footer.element = null; } };
-  const widget = { element: null as HTMLElement | null, remove: () => { widget.element = null; } };
+  const footer = {
+    element: null as HTMLElement | null,
+    contentCalls: [] as (string | Node)[],
+    visibleCalls: [] as boolean[],
+    lastVisible: undefined as boolean | undefined,
+    setContent: (c: string | Node) => { footer.contentCalls.push(c); footer.element = c as HTMLElement; },
+    setVisible: (v: boolean) => { footer.visibleCalls.push(v); footer.lastVisible = v; },
+    remove: () => { footer.element = null; },
+  };
+  const widget = {
+    element: null as HTMLElement | null,
+    contentCalls: [] as (string | Node)[],
+    setContent: (c: string | Node) => { widget.contentCalls.push(c); widget.element = c as HTMLElement; },
+    remove: () => { widget.element = null; },
+  };
   const tooltips: { element: Element; card: unknown }[] = [];
   const popup: { id?: string; opened: number; closed: number; open: () => Promise<void>; close: () => void } = {
     opened: 0, closed: 0,
@@ -108,11 +121,16 @@ function createMockApi(opts: { legacyTooltip?: boolean } = {}) {
     ui: {
       registerFooterComponent: (_id: string, content: Node) => {
         footer.element = content as HTMLElement;
-        return { element: content, setContent: (c: Node) => { footer.element = c as HTMLElement; }, remove: () => { footer.element = null; } };
+        return {
+          element: content,
+          setContent: footer.setContent,
+          setVisible: footer.setVisible,
+          remove: footer.remove,
+        };
       },
       registerWidget: (_id: string, content: Node) => {
         widget.element = content as HTMLElement;
-        return { element: content, setContent: () => undefined, remove: () => { widget.element = null; } };
+        return { element: content, setContent: widget.setContent, remove: widget.remove };
       },
       setTooltip: (element: Element, card: unknown) => {
         tooltips.push({ element, card });
@@ -149,7 +167,7 @@ async function setup(startMs = 0, opts: { legacyTooltip?: boolean } = {}) {
 test("integracja: metadane pluginu", async () => {
   const { info } = await setup();
   assert.equal(info.name, "ArkBieg");
-  assert.equal(info.version, "1.0.2");
+  assert.equal(info.version, "1.0.3");
 });
 
 test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
@@ -212,6 +230,31 @@ test("integracja: destroy zdejmuje nasluchy, triggery i aliasy", async () => {
 test("integracja: brak wysyłki komend do gry — atrap nie ma command", async () => {
   const mock = createMockApi();
   assert.equal("command" in mock.api, false);
+});
+
+test("integracja: stopka aktualizowana wylacznie przez uchwyt klienta", async () => {
+  const { api, footer } = await setup();
+  (api as any).events.emit("gmcp.char.state", { fatigue: 5 });
+  assert.equal(footer.lastVisible, true);
+  const last = footer.contentCalls[footer.contentCalls.length - 1] as HTMLElement;
+  assert.ok(last.querySelector(".chip__val")?.textContent?.includes("nieco wyczerpany (5/9)"));
+});
+
+test("integracja: przy niskim zmeczeniu w bezruchu stopka ukryta przez uchwyt", async () => {
+  const { api, footer, clock } = await setup();
+  (api as any).events.emit("gmcp.char.state", { fatigue: 1 });
+  // drugi, identyczny odczyt po oknie usredniania: trend stabilny, bezruch
+  clock.advance(50_000);
+  (api as any).events.emit("gmcp.char.state", { fatigue: 1 });
+  assert.equal(footer.lastVisible, false);
+});
+
+test("integracja: widzet aktualizowany wylacznie przez uchwyt klienta", async () => {
+  const { api, widget } = await setup();
+  (api as any).events.emit("gmcp.char.state", { fatigue: 4 });
+  assert.ok(widget.contentCalls.length > 0);
+  const last = widget.contentCalls[widget.contentCalls.length - 1] as HTMLElement;
+  assert.ok(last.querySelector(".arkbieg-widget__head")?.textContent?.includes("bardzo zmęczony (4/9)"));
 });
 
 test("integracja: stary klient bez tooltipu update nie blokuje odswiezania", async () => {

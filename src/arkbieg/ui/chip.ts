@@ -1,4 +1,4 @@
-import { chipText, chipTone } from "./format.js";
+import { chipText, chipTone, type ChipTone } from "./format.js";
 import type { Trend, WorkMode } from "../core/engine.js";
 import type { Prediction } from "../core/prediction.js";
 
@@ -25,6 +25,7 @@ export class ChipView {
   readonly element: HTMLSpanElement;
   private readonly dot: HTMLSpanElement;
   private readonly val: HTMLSpanElement;
+  private lastTone: ChipTone = "ok";
 
   constructor(onOpen: () => void) {
     this.element = document.createElement("span");
@@ -52,8 +53,14 @@ export class ChipView {
     this.element.addEventListener("click", onOpen);
   }
 
+  /** true = wskaznik ma byc widoczny w stopce (ton inny niz hidden) */
+  get visible(): boolean {
+    return this.lastTone !== "hidden";
+  }
+
   update(state: ChipState): void {
     const tone = chipTone(state);
+    this.lastTone = tone;
     this.element.classList.remove("chip--warn", "chip--danger");
 
     if (tone === "hidden") {

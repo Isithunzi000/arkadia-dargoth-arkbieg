@@ -9,8 +9,6 @@ export interface HistoryPoint {
 }
 
 export interface WidgetState {
-  /** false = element oprozniony, klient ukrywa plytke widzetu */
-  visible: boolean;
   level: number;
   trend: Trend;
   prediction: Prediction;
@@ -66,8 +64,9 @@ function formatTime(t: number): string {
   return `${hh}:${mm}:${ss}`;
 }
 
-// Widżet z paskiem segmentów czasowych. Gdy niewidoczny, element jest
-// całkowicie pusty — klient wtedy sam chowa plytkę widżetu.
+// Widżet z paskiem segmentów czasowych. Widoczność okienka ustawia sam
+// gracz w menu Widżety klienta — plugin zawsze rysuje pełną zawartość,
+// a klient pokazuje lub chowa płytkę.
 export class WidgetView {
   readonly element: HTMLDivElement;
   private readonly head: HTMLDivElement;
@@ -96,10 +95,6 @@ export class WidgetView {
   }
 
   update(state: WidgetState, now: number): void {
-    if (!state.visible) {
-      this.element.replaceChildren();
-      return;
-    }
     this.head.textContent = chipText(state);
 
     this.bar.textContent = "";

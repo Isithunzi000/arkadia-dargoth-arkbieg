@@ -10,8 +10,6 @@ export interface ArkBiegSettings {
   smoothMs: number;
   /** limit próbek tempa kroku w trackerze */
   paceSamples: number;
-  /** pokazuj widżet z paskiem trendu */
-  showWidget: boolean;
   /** ukryj chip przy poziomach 0–2 bez ruchu */
   hideChipAtRest: boolean;
 }
@@ -22,7 +20,6 @@ export const DEFAULT_SETTINGS: ArkBiegSettings = {
   histMs: 20_000,
   smoothMs: 45_000,
   paceSamples: 60,
-  showWidget: true,
   hideChipAtRest: true,
 };
 
@@ -52,7 +49,6 @@ export function clampSettings(raw: unknown): ArkBiegSettings {
     histMs: clampInt(r.histMs, DEFAULT_SETTINGS.histMs, RANGES.histMs.min, RANGES.histMs.max),
     smoothMs: clampInt(r.smoothMs, DEFAULT_SETTINGS.smoothMs, RANGES.smoothMs.min, RANGES.smoothMs.max),
     paceSamples: clampInt(r.paceSamples, DEFAULT_SETTINGS.paceSamples, RANGES.paceSamples.min, RANGES.paceSamples.max),
-    showWidget: clampBool(r.showWidget, DEFAULT_SETTINGS.showWidget),
     hideChipAtRest: clampBool(r.hideChipAtRest, DEFAULT_SETTINGS.hideChipAtRest),
   };
 }

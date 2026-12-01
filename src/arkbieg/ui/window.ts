@@ -80,13 +80,7 @@ const STEP_ROWS: StepRowDef[] = [
   },
 ];
 
-const CHECK_ROWS: { key: "showWidget" | "hideChipAtRest"; label: string; tooltip: string }[] = [
-  {
-    key: "showWidget",
-    label: "Pokazuj widżet",
-    tooltip:
-      "Pokazuje małe okienko z przebiegiem zmęczenia z ostatnich 10 minut. Jego położenie ustawia się razem z innymi widżetami w ustawieniach klienta.",
-  },
+const CHECK_ROWS: { key: "hideChipAtRest"; label: string; tooltip: string }[] = [
   {
     key: "hideChipAtRest",
     label: "Ukrywaj wskaźnik przy niskim zmęczeniu",
@@ -212,14 +206,7 @@ export class ArkBiegWindow {
     restore.addEventListener("click", () => this.callbacks.onRestoreDefaults());
     panel.appendChild(restore);
 
-    const widgetNote = document.createElement("div");
-    widgetNote.className = "arkbieg-note";
-    widgetNote.style.color = "var(--popup-text-faint)";
-    widgetNote.style.fontSize = "12px";
-    widgetNote.textContent =
-      "Małe okienko z przebiegiem zmęczenia włącza się powyżej (Pokazuj widżet). Jego położenie ustawia się razem z innymi widżetami w ustawieniach klienta.";
-    panel.appendChild(widgetNote);
-
+    panel.appendChild(this.buildWidgetInfo());
     panel.appendChild(this.buildLegend());
     return panel;
   }
@@ -328,6 +315,20 @@ export class ArkBiegWindow {
     label.appendChild(labelEl);
     row.appendChild(label);
     return row;
+  }
+
+  // Informacja jak wlaczyc okienko widzetu — zamiast nie dzialajacego
+  // checkboxa; widocznosc okienka ustawia gracz w menu Widzety klienta.
+  private buildWidgetInfo(): HTMLElement {
+    const info = document.createElement("div");
+    info.className = "arkbieg-widgetinfo";
+    info.style.borderTop = "1px solid var(--popup-border-subtle)";
+    info.style.paddingTop = "8px";
+    info.style.color = "var(--popup-text-subtle)";
+    info.style.fontSize = "12px";
+    info.textContent =
+      "Małe okienko z przebiegiem zmęczenia z ostatnich 10 minut włącza się w kliencie: menu Widżety → Dodaj → ArkBieg. Położenie okienka ustawia się razem z innymi widżetami w ustawieniach klienta.";
+    return info;
   }
 
   private buildLegend(): HTMLElement {

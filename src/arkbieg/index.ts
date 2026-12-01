@@ -133,9 +133,13 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
       warningLevel: settings.warningLevel,
       hideChipAtRest: settings.hideChipAtRest,
     });
+    // Klient renderuje zawartosc stopki i widzetu z chwili rejestracji;
+    // kazda pozniejsza zmiana musi isc przez uchwyt (setContent/setVisible),
+    // inaczej powierzchnie zostaja puste mimo dzialajacego silnika.
+    footerHandle?.setContent?.(chip.element);
+    footerHandle?.setVisible?.(chip.visible);
     widget.update(
       {
-        visible: settings.showWidget,
         level: engine.level,
         trend: engine.trend(),
         prediction,
@@ -143,6 +147,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
       },
       clock.now(),
     );
+    widgetHandle?.setContent?.(widget.element);
     windowView.updateStats(engine.stats(), tracker.paceStats());
     // tooltip na koniec: starszy klient moze nie zwracac handle i jedynie
     // on nie moze zablokowac odswiezania pozostalych powierzchni
