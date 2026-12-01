@@ -1,0 +1,235 @@
+import type { Clock } from "./clock.js";
+
+export type WorkMode = "motion" | "stationary";
+export type Trend = "rising" | "falling" | "stable";
+
+export interface EngineStats {
+  moves: number;
+  blockedMoves: number;
+  levelChanges: number;
+  maxLevel: number;
+  blocks9: number;
+  fullRecoveries: number;
+  sessionMs: number;
+  timeOnLevelMs: number[];
+  motionMs: number;
+  stationaryMs: number;
+}
+
+interface LevelEvent {
+  t: number;
+  level: number;
+  // ruchy, które miały miejsce między poprzednim zdarzeniem a tym
+  moves: number;
+}
+
+function median(sortedAsc: readonly number[]): number {
+  const n = sortedAsc.length;
+  if (n % 2 === 1) return sortedAsc[(n - 1) / 2];
+  return (sortedAsc[n / 2 - 1] + sortedAsc[n / 2]) / 2;
+}
+
+// Rdzeń silnika: czysty, deterministyczny, ze wstrzykiwalnym zegarem.
+// Mierzy i wygładza — nie modeluje mechaniki gry.
+export class FatigueEngine {
+  private readonly clock: Clock;
+  private readonly histMs: number;
+  private readonly smoothMs: number;
+
+  private curLevel = 0;
+  private hasLevel = false;
+
+  get level(): number {
+    return this.curLevel;
+  }
+  private history: LevelEvent[] = [];
+  private motionSamples: { levels: number; moves: number }[] = [];
+
+  private levelChanges = 0;
+  private maxLevel = 0;
+  private blocks9 = 0;
+  private fullRecoveries = 0;
+  private moves = 0;
+  private blockedMoves = 0;
+  private movesSinceSet = 0;
+
+  private timeOnLevelMs: number[] = new Array(10).fill(0);
+  private motionMs = 0;
+  private stationaryMs = 0;
+  private sessionMs = 0;
+
+  private lastMoveMs: number | null = null;
+  private lastTickMs: number;
+
+  constructor(opts: { clock: Clock; histMs: number; smoothMs: number }) {
+    this.clock = opts.clock;
+    this.histMs = opts.histMs;
+    this.smoothMs = opts.smoothMs;
+    this.lastTickMs = opts.clock.now();
+  }
+
+  // Akumulacja czasu od ostatniego ticku: histogram poziomów, sesja,
+  // rozdział ruch/bezruch według histerezy.
+  private settle(): void {
+    const now = this.clock.now();
+    const dt = now - this.lastTickMs;
+    if (dt <= 0) return;
+    if (this.hasLevel) this.timeOnLevelMs[this.curLevel] += dt;
+    this.sessionMs += dt;
+    if (this.lastMoveMs !== null) {
+      const motionEnd = Math.min(now, this.lastMoveMs + this.histMs);
+      const motionPart = Math.max(0, motionEnd - this.lastTickMs);
+      this.motionMs += motionPart;
+      this.stationaryMs += dt - motionPart;
+    } else {
+      this.stationaryMs += dt;
+    }
+    this.lastTickMs = now;
+  }
+
+  setLevel(raw: number): void {
+    this.settle();
+    const lvl = Math.min(9, Math.max(0, Math.round(raw)));
+    if (!this.hasLevel) {
+      this.curLevel = lvl;
+      this.hasLevel = true;
+      this.maxLevel = lvl;
+      this.history.push({ t: this.clock.now(), level: lvl, moves: 0 });
+      this.movesSinceSet = 0;
+      return;
+    }
+    if (lvl === this.curLevel) return;
+    const prev = this.curLevel;
+    this.levelChanges++;
+    this.curLevel = lvl;
+    if (lvl > this.maxLevel) this.maxLevel = lvl;
+    if (lvl === 9) this.blocks9++;
+    if (lvl === 0 && prev > 0) this.fullRecoveries++;
+    const delta = lvl - prev;
+    if (delta > 0 && this.movesSinceSet > 0) {
+      this.motionSamples.push({ levels: delta, moves: this.movesSinceSet });
+    }
+    this.history.push({ t: this.clock.now(), level: lvl, moves: this.movesSinceSet });
+    this.movesSinceSet = 0;
+    // zdarzenia starsze niż okno wygładzania nie wpłyną już na wyniki
+    const cutoff = this.clock.now() - this.smoothMs;
+    while (this.history.length > 2 && this.history[0].t < cutoff) {
+      this.history.shift();
+    }
+  }
+
+  noteMapMove(): void {
+    this.settle();
+    this.moves++;
+    this.movesSinceSet++;
+    this.lastMoveMs = this.clock.now();
+  }
+
+  noteBlockedMove(): void {
+    this.settle();
+    this.blockedMoves++;
+  }
+
+  workMode(): WorkMode {
+    this.settle();
+    if (this.lastMoveMs === null) return "stationary";
+    return this.clock.now() - this.lastMoveMs < this.histMs ? "motion" : "stationary";
+  }
+
+  trend(): Trend {
+    this.settle();
+    const now = this.clock.now();
+    const inWindow = this.history.filter((h) => now - h.t <= this.smoothMs);
+    if (inWindow.length < 2) return "stable";
+    const first = inWindow[0].level;
+    const last = inWindow[inWindow.length - 1].level;
+    if (last > first) return "rising";
+    if (last < first) return "falling";
+    return "stable";
+  }
+
+  // Zmierzone sekundy na poziom spadku (bezruchowe spadki, okno wygładzania).
+  recoverySecondsPerLevel(): number | null {
+    this.settle();
+    const intervals: number[] = [];
+    const now = this.clock.now();
+    for (let i = 1; i < this.history.length; i++) {
+      const a = this.history[i - 1];
+      const b = this.history[i];
+      if (now - b.t > this.smoothMs) continue;
+      if (b.moves !== 0) continue;
+      const drop = a.level - b.level;
+      if (drop <= 0) continue;
+      intervals.push((b.t - a.t) / drop);
+    }
+    if (intervals.length === 0) return null;
+    return median([...intervals].sort((x, y) => x - y));
+  }
+
+  // Zmierzone sekundy na poziom wzrostu bez ruchu (okno wygładzania).
+  risingSecondsPerLevel(): number | null {
+    this.settle();
+    const intervals: number[] = [];
+    const now = this.clock.now();
+    for (let i = 1; i < this.history.length; i++) {
+      const a = this.history[i - 1];
+      const b = this.history[i];
+      if (now - b.t > this.smoothMs) continue;
+      if (b.moves !== 0) continue;
+      const rise = b.level - a.level;
+      if (rise <= 0) continue;
+      intervals.push((b.t - a.t) / rise);
+    }
+    if (intervals.length === 0) return null;
+    return median([...intervals].sort((x, y) => x - y));
+  }
+
+  // Zmierzone poziomy na lokację z ruchów (suma przyrostów / suma ruchów).
+  motionLevelsPerLocation(): number | null {
+    if (this.motionSamples.length === 0) return null;
+    let levels = 0;
+    let moves = 0;
+    for (const s of this.motionSamples) {
+      levels += s.levels;
+      moves += s.moves;
+    }
+    if (moves === 0) return null;
+    return levels / moves;
+  }
+
+  stats(): EngineStats {
+    this.settle();
+    return {
+      moves: this.moves,
+      blockedMoves: this.blockedMoves,
+      levelChanges: this.levelChanges,
+      maxLevel: this.maxLevel,
+      blocks9: this.blocks9,
+      fullRecoveries: this.fullRecoveries,
+      sessionMs: this.sessionMs,
+      timeOnLevelMs: [...this.timeOnLevelMs],
+      motionMs: this.motionMs,
+      stationaryMs: this.stationaryMs,
+    };
+  }
+
+  reset(): void {
+    this.curLevel = 0;
+    this.hasLevel = false;
+    this.history = [];
+    this.motionSamples = [];
+    this.levelChanges = 0;
+    this.maxLevel = 0;
+    this.blocks9 = 0;
+    this.fullRecoveries = 0;
+    this.moves = 0;
+    this.blockedMoves = 0;
+    this.movesSinceSet = 0;
+    this.timeOnLevelMs = new Array(10).fill(0);
+    this.motionMs = 0;
+    this.stationaryMs = 0;
+    this.sessionMs = 0;
+    this.lastMoveMs = null;
+    this.lastTickMs = this.clock.now();
+  }
+}

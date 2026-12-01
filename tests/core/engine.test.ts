@@ -1,0 +1,166 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { FatigueEngine } from "../../src/arkbieg/core/engine.js";
+import { ManualClock } from "../../src/arkbieg/core/clock.js";
+
+function setup(start = 0, histMs = 20_000, smoothMs = 45_000) {
+  const clock = new ManualClock(start);
+  const engine = new FatigueEngine({ clock, histMs, smoothMs });
+  return { clock, engine };
+}
+
+test("poziom: pierwszy odczyt ustawia stan bez liczenia zmiany", () => {
+  const { engine } = setup();
+  engine.setLevel(3);
+  assert.equal(engine.level, 3);
+  const s = engine.stats();
+  assert.equal(s.levelChanges, 0);
+  assert.equal(s.maxLevel, 3);
+});
+
+test("poziom: wartosci spoza zakresu sa zaciskane", () => {
+  const { engine } = setup();
+  engine.setLevel(15);
+  assert.equal(engine.level, 9);
+  engine.setLevel(-4);
+  assert.equal(engine.level, 0);
+});
+
+test("tryb: bez ruchu stacjonarny, po ruchu ruchowy, histereza 20 s", () => {
+  const { clock, engine } = setup();
+  engine.noteMapMove();
+  assert.equal(engine.workMode(), "motion");
+  clock.advance(19_000);
+  assert.equal(engine.workMode(), "motion");
+  clock.advance(1_000); // razem 20 s
+  assert.equal(engine.workMode(), "stationary");
+});
+
+test("tryb: kolejny ruch od razu wraca do trybu ruchowego", () => {
+  const { clock, engine } = setup();
+  engine.noteMapMove();
+  clock.advance(60_000);
+  assert.equal(engine.workMode(), "stationary");
+  engine.noteMapMove();
+  assert.equal(engine.workMode(), "motion");
+});
+
+test("trend: wzrost w oknie wygładzania", () => {
+  const { clock, engine } = setup();
+  engine.setLevel(3);
+  clock.advance(10_000);
+  engine.setLevel(5);
+  assert.equal(engine.trend(), "rising");
+});
+
+test("trend: spadek w oknie wygładzania", () => {
+  const { clock, engine } = setup();
+  engine.setLevel(6);
+  clock.advance(10_000);
+  engine.setLevel(4);
+  assert.equal(engine.trend(), "falling");
+});
+
+test("trend: oscylacja progu w oknie daje trend stabilny", () => {
+  const { clock, engine } = setup();
+  engine.setLevel(6);
+  clock.advance(8_000);
+  engine.setLevel(7);
+  clock.advance(8_000);
+  engine.setLevel(6);
+  assert.equal(engine.trend(), "stable");
+});
+
+test("trend: zdarzenia sprzed okna wygładzania nie licza sie", () => {
+  const { clock, engine } = setup();
+  engine.setLevel(2);
+  clock.advance(60_000); // poza okno 45 s
+  engine.setLevel(6);
+  assert.equal(engine.trend(), "stable");
+});
+
+test("regeneracja: zmierzone tempo spadku ~s na poziom", () => {
+  const { clock, engine } = setup();
+  engine.setLevel(6);
+  clock.advance(10_000);
+  engine.setLevel(5);
+  clock.advance(10_000);
+  engine.setLevel(4);
+  assert.equal(engine.recoverySecondsPerLevel(), 10_000);
+  assert.equal(engine.trend(), "falling");
+});
+
+test("wzrost stacjonarny: zmierzone s/poziom z ticków", () => {
+  const { clock, engine } = setup();
+  engine.setLevel(2);
+  clock.advance(40_000);
+  engine.setLevel(3);
+  clock.advance(40_000);
+  engine.setLevel(4);
+  assert.equal(engine.risingSecondsPerLevel(), 40_000);
+});
+
+test("ruch: tempo wzrostu na lokacje z licznika ruchów", () => {
+  const { engine } = setup();
+  engine.setLevel(2);
+  for (let i = 0; i < 10; i++) engine.noteMapMove();
+  engine.setLevel(3); // 10 lokacji na 1 poziom
+  assert.equal(engine.motionLevelsPerLocation(), 0.1);
+});
+
+test("statystyki: liczniki sesji", () => {
+  const { clock, engine } = setup();
+  engine.setLevel(4);
+  engine.noteMapMove();
+  engine.noteMapMove();
+  engine.noteBlockedMove();
+  clock.advance(5_000);
+  engine.setLevel(7);
+  engine.setLevel(9);
+  engine.setLevel(8);
+  engine.setLevel(9);
+  clock.advance(5_000);
+  engine.setLevel(0);
+  const s = engine.stats();
+  assert.equal(s.moves, 2);
+  assert.equal(s.blockedMoves, 1);
+  assert.equal(s.levelChanges, 5);
+  assert.equal(s.maxLevel, 9);
+  assert.equal(s.blocks9, 2);
+  assert.equal(s.fullRecoveries, 1);
+  assert.ok(s.sessionMs >= 10_000);
+});
+
+test("statystyki: histogram czasu na poziomach", () => {
+  const { clock, engine } = setup();
+  engine.setLevel(3);
+  clock.advance(10_000);
+  engine.setLevel(5);
+  clock.advance(20_000);
+  const s = engine.stats();
+  assert.equal(s.timeOnLevelMs[3], 10_000);
+  assert.equal(s.timeOnLevelMs[5], 20_000);
+});
+
+test("statystyki: rozdział czasu ruch/bezruch z histerezy", () => {
+  const { clock, engine } = setup();
+  engine.noteMapMove();
+  clock.advance(10_000); // ruch (w oknie histerezy)
+  clock.advance(20_000); // 30 s od ruchu -> bezruch od 20 s
+  const s = engine.stats();
+  assert.equal(s.motionMs, 20_000);
+  assert.equal(s.stationaryMs, 10_000);
+});
+
+test("reset: zmiana postaci czyści stan sesji", () => {
+  const { engine } = setup();
+  engine.setLevel(7);
+  engine.noteMapMove();
+  engine.reset();
+  assert.equal(engine.level, 0);
+  const s = engine.stats();
+  assert.equal(s.moves, 0);
+  assert.equal(s.maxLevel, 0);
+  assert.equal(s.levelChanges, 0);
+  assert.equal(engine.trend(), "stable");
+});
