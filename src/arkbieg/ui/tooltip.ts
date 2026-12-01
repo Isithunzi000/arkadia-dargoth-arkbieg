@@ -51,14 +51,14 @@ export function buildTooltip(state: TooltipState): TooltipCard {
   const p = state.prediction;
   if (p.kind === "rise-motion") {
     rows.push({
-      label: `Za ~${p.horizonLoc} lok (~${formatDuration(p.horizonSec).slice(1)})`,
+      label: `Za ~${p.horizonLoc} lokacji (~${formatDuration(p.horizonSec).slice(1)})`,
       content: levelLabel(p.horizonLevel),
     });
     // wiersz blokady tylko gdy w rozsądnym zasięgu (2× horyzont);
     // odległa blokada to szum pomiarowy, nie informacja
     if (p.locToBlock > p.horizonLoc && p.locToBlock <= p.horizonLoc * 2) {
       rows.push({
-        label: `Za ~${p.locToBlock} lok (~${formatDuration(p.secToBlock).slice(1)})`,
+        label: `Za ~${p.locToBlock} lokacji (~${formatDuration(p.secToBlock).slice(1)})`,
         content: "całkowicie wycięńczony (9/9)",
       });
     }

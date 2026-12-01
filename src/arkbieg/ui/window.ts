@@ -32,7 +32,7 @@ interface StepRowDef {
 const STEP_ROWS: StepRowDef[] = [
   {
     key: "warningLevel",
-    label: "Próg ostrzeżenia",
+    label: "Ostrzegaj od poziomu",
     min: RANGES.warningLevel.min,
     max: RANGES.warningLevel.max,
     step: 1,
@@ -40,43 +40,43 @@ const STEP_ROWS: StepRowDef[] = [
     unit: "",
     hint: "dozwolone: 3–8",
     tooltip:
-      "Od jakiego poziomu zmęczenia chip ma się żółcić. Surowy poziom i tak zawsze widać na gemie ZM w stopce.",
+      "Od tego poziomu wskaźnik w stopce będzie oznaczony na żółto. Aktualny poziom zmęczenia zawsze widać też na znaczniku ZM w stopce klienta.",
   },
   {
     key: "horizonLoc",
-    label: "Zasięg predykcji",
+    label: "Zasięg prognozy",
     min: RANGES.horizonLoc.min,
     max: RANGES.horizonLoc.max,
     step: 1,
     format: (v) => `${v}`,
-    unit: "lok.",
+    unit: "lokacji",
     hint: "dozwolone: 1–30",
     tooltip:
-      "Na ile lokacji naprzód chip pokazuje, co będzie dalej. Krótszy zasięg = prostszy odczyt, dłuższy = wcześniejsza widoczność zmęczenia.",
+      "Na ile lokacji naprzód pokazywać, co będzie dalej. Krótszy zasięg — prostszy odczyt, dłuższy — wcześniejsze ostrzeżenie.",
   },
   {
     key: "histMs",
-    label: "Okno histerezy ruchu",
+    label: "Jak długo liczyć ruch po zatrzymaniu",
     min: RANGES.histMs.min,
     max: RANGES.histMs.max,
     step: RANGES.histMs.step,
     format: (v) => `${v / 1000} s`,
     unit: "",
-    hint: "dozwolone: 5–60 (krok 5 s)",
+    hint: "dozwolone: 5–60 s (co 5 s)",
     tooltip:
-      "Jak długo po ostatnim ruchu plugin ma jeszcze liczyć, że jesteś w ruchu. Krócej = szybsza zmiana trybu, dłużej = mniej migotania przy postojach.",
+      "Przez jaki czas po ostatnim kroku plugin jeszcze traktuje Cię jako idącego. Krócej — szybsza reakcja na postój, dłużej — spokojniejszy odczyt przy krótkich zatrzymaniach.",
   },
   {
     key: "smoothMs",
-    label: "Okno wygładzania trendu",
+    label: "Jak długo uśredniać odczyt w bezruchu",
     min: RANGES.smoothMs.min,
     max: RANGES.smoothMs.max,
     step: RANGES.smoothMs.step,
     format: (v) => `${v / 1000} s`,
     unit: "",
-    hint: "dozwolone: 15–120 (krok 5 s)",
+    hint: "dozwolone: 15–120 s (co 5 s)",
     tooltip:
-      "Przez jaki czas plugin uśrednia zmiany zmęczenia w bezruchu. Krócej = szybsza reakcja, ale łapie też krótkie skoki; dłużej = spokojniejszy odczyt.",
+      "Przez jaki czas plugin uśrednia zmiany zmęczenia, gdy stoisz w miejscu. Krócej — szybsza reakcja, dłużej — spokojniejszy odczyt.",
   },
 ];
 
@@ -85,13 +85,13 @@ const CHECK_ROWS: { key: "showWidget" | "hideChipAtRest"; label: string; tooltip
     key: "showWidget",
     label: "Pokazuj widżet",
     tooltip:
-      "Pokazuje małe okienko z trendem. Okienko przesuwa się i układa razem z innymi widżetami w ustawieniach widżetów klienta.",
+      "Pokazuje małe okienko z przebiegiem zmęczenia z ostatnich 10 minut. Jego położenie ustawia się razem z innymi widżetami w ustawieniach klienta.",
   },
   {
     key: "hideChipAtRest",
-    label: "Ukryj chip przy 0–2 bez ruchu",
+    label: "Ukrywaj wskaźnik przy niskim zmęczeniu",
     tooltip:
-      "Gdy zmęczenie jest niskie i stoisz w miejscu, chip znika, żeby nie zasłaniać stopki.",
+      "Gdy zmęczenie wynosi 0–2 i stoisz w miejscu, wskaźnik w stopce znika, żeby nie zasłaniać innych elementów.",
   },
 ];
 
@@ -217,7 +217,7 @@ export class ArkBiegWindow {
     widgetNote.style.color = "var(--popup-text-faint)";
     widgetNote.style.fontSize = "12px";
     widgetNote.textContent =
-      "Widżet z trendem można włączyć powyżej („Pokazuj widżet”) i ustawić jego miejsce razem z innymi widżetami w ustawieniach klienta.";
+      "Małe okienko z przebiegiem zmęczenia włącza się powyżej (Pokazuj widżet). Jego położenie ustawia się razem z innymi widżetami w ustawieniach klienta.";
     panel.appendChild(widgetNote);
 
     panel.appendChild(this.buildLegend());
@@ -471,7 +471,7 @@ export class ArkBiegWindow {
       const val = document.createElement("span");
       val.className = "arkbieg-stat__val";
       val.style.textAlign = "right";
-      val.textContent = `${p.medianSeconds} s (${p.samples})`;
+      val.textContent = `${p.medianSeconds} s, pomiarów: ${p.samples}`;
       row.appendChild(name);
       row.appendChild(val);
       this.paceList.appendChild(row);

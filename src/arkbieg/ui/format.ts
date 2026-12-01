@@ -28,7 +28,7 @@ export function formatDuration(ms: number): string {
 export function predictionText(prediction: Prediction): string {
   switch (prediction.kind) {
     case "rise-motion":
-      return `za ~${prediction.horizonLoc} lok (~${formatDuration(prediction.horizonSec).slice(1)}): ${levelLabel(prediction.horizonLevel)}`;
+      return `za ~${prediction.horizonLoc} lokacji (~${formatDuration(prediction.horizonSec).slice(1)}): ${levelLabel(prediction.horizonLevel)}`;
     case "rise-stationary":
       return `za ${formatDuration(prediction.secToNext)}: ${levelLabel(prediction.nextLevel)}`;
     case "recovery":
@@ -45,7 +45,7 @@ export interface ChipTextInput {
   prediction: Prediction;
 }
 
-// "▲ bardzo wyczerpany (7/9) · za ~12 lok (~40 s): wycięńczony (8/9)"
+// "▲ bardzo wyczerpany (7/9) · za ~12 lokacji (~40 s): wycięńczony (8/9)"
 export function chipText(input: ChipTextInput): string {
   const arrow = trendArrow(input.trend);
   const head = arrow ? `${arrow} ${levelLabel(input.level)}` : levelLabel(input.level);

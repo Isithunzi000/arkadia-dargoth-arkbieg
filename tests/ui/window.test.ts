@@ -36,17 +36,17 @@ test("okno: wiersze ustawien z etykietami i zakresami", () => {
   const labels = Array.from(win.element.querySelectorAll(".arkbieg-row__label")).map(
     (n) => n.textContent,
   );
-  assert.ok(labels.includes("Próg ostrzeżenia"));
-  assert.ok(labels.includes("Zasięg predykcji"));
-  assert.ok(labels.includes("Okno histerezy ruchu"));
-  assert.ok(labels.includes("Okno wygładzania trendu"));
+  assert.ok(labels.includes("Ostrzegaj od poziomu"));
+  assert.ok(labels.includes("Zasięg prognozy"));
+  assert.ok(labels.includes("Jak długo liczyć ruch po zatrzymaniu"));
+  assert.ok(labels.includes("Jak długo uśredniać odczyt w bezruchu"));
   assert.ok(labels.includes("Pokazuj widżet"));
-  assert.ok(labels.includes("Ukryj chip przy 0–2 bez ruchu"));
+  assert.ok(labels.includes("Ukrywaj wskaźnik przy niskim zmęczeniu"));
   const html = win.element.innerHTML;
   assert.ok(html.includes("dozwolone: 3–8"));
   assert.ok(html.includes("dozwolone: 1–30"));
-  assert.ok(html.includes("dozwolone: 5–60 (krok 5 s)"));
-  assert.ok(html.includes("dozwolone: 15–120 (krok 5 s)"));
+  assert.ok(html.includes("dozwolone: 5–60 s (co 5 s)"));
+  assert.ok(html.includes("dozwolone: 15–120 s (co 5 s)"));
 });
 
 test("okno: uklad wierszy - etykieta nad kontrolkami, bez rozciagania", () => {
@@ -160,7 +160,7 @@ test("okno: dopisek o widzecie", () => {
   const { win } = setup();
   assert.ok(
     win.element.textContent?.includes(
-      "Widżet z trendem można włączyć powyżej",
+      "Małe okienko z przebiegiem zmęczenia włącza się powyżej",
     ),
   );
 });

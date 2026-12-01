@@ -44,7 +44,7 @@ test("predykcja: ruchowy wariant z lokacjami i czasem", () => {
     locToBlock: 20,
     secToBlock: 70_000,
   };
-  assert.equal(predictionText(p), "za ~10 lok (~35 s): wycięńczony (8/9)");
+  assert.equal(predictionText(p), "za ~10 lokacji (~35 s): wycięńczony (8/9)");
 });
 
 test("predykcja: ruchowy poza zasiegiem - najblizsza zmiana", () => {
@@ -56,7 +56,7 @@ test("predykcja: ruchowy poza zasiegiem - najblizsza zmiana", () => {
     locToBlock: 350,
     secToBlock: 1_400_000,
   };
-  assert.equal(predictionText(p), "za ~50 lok (~4 min): zmęczony (3/9)");
+  assert.equal(predictionText(p), "za ~50 lokacji (~4 min): zmęczony (3/9)");
 });
 
 test("predykcja: bezruch - wylacznie czas", () => {
@@ -84,7 +84,7 @@ test("chip: ruch z predykcja", () => {
   };
   assert.equal(
     chipText({ level: 7, trend: "rising", prediction: p }),
-    "▲ bardzo wyczerpany (7/9) · za ~12 lok (~40 s): wycięńczony (8/9)",
+    "▲ bardzo wyczerpany (7/9) · za ~12 lokacji (~40 s): wycięńczony (8/9)",
   );
 });
 

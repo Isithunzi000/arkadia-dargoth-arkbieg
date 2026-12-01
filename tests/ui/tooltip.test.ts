@@ -35,9 +35,9 @@ test("tooltip: predykcja ruchowa dwa wiersze - nastepny poziom i blokada", () =>
   };
   const t = buildTooltip({ level: 7, trend: "rising", paceName: "biegiem", prediction: p });
   const rows = t.rows as { label: string; content: string }[];
-  assert.equal(rows[2].label, "Za ~10 lok (~35 s)");
+  assert.equal(rows[2].label, "Za ~10 lokacji (~35 s)");
   assert.equal(rows[2].content, "wycięńczony (8/9)");
-  assert.equal(rows[3].label, "Za ~14 lok (~50 s)");
+  assert.equal(rows[3].label, "Za ~14 lokacji (~50 s)");
   assert.equal(rows[3].content, "całkowicie wycięńczony (9/9)");
 });
 
@@ -53,7 +53,7 @@ test("tooltip: predykcja ruchowa bez drugiego wiersza gdy blokada poza zasiegiem
   const t = buildTooltip({ level: 2, trend: "rising", paceName: "biegiem", prediction: p });
   const rows = t.rows as { label: string; content: string }[];
   assert.equal(rows.length, 3); // zmeczenie, tempo, jedna predykcja
-  assert.equal(rows[2].label, "Za ~50 lok (~4 min)");
+  assert.equal(rows[2].label, "Za ~50 lokacji (~4 min)");
 });
 
 test("tooltip: regeneracja jako wiersz licznika", () => {

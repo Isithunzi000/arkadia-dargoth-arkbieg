@@ -149,7 +149,7 @@ async function setup(startMs = 0, opts: { legacyTooltip?: boolean } = {}) {
 test("integracja: metadane pluginu", async () => {
   const { info } = await setup();
   assert.equal(info.name, "ArkBieg");
-  assert.equal(info.version, "1.0.1");
+  assert.equal(info.version, "1.0.2");
 });
 
 test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
