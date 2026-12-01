@@ -1,0 +1,122 @@
+import type { Trend } from "../core/engine.js";
+import type { Prediction } from "../core/prediction.js";
+import { trendBand } from "../core/levels.js";
+import { chipText } from "./format.js";
+
+export interface HistoryPoint {
+  t: number;
+  level: number;
+}
+
+export interface WidgetState {
+  level: number;
+  trend: Trend;
+  prediction: Prediction;
+  history: HistoryPoint[];
+}
+
+export interface Segment {
+  /** koniec segmentu na osi czasu; prawy koniec ostatniego = teraz */
+  end: number;
+  /** poziom na koniec segmentu (null = brak danych) */
+  level: number | null;
+}
+
+const TOTAL_MS = 10 * 60 * 1000; // oś czasu: ostatnie 10 minut
+const SEGMENT_MS = 10_000;
+
+function bandColor(level: number): string {
+  const band = trendBand(level);
+  if (band === "ok") return "var(--popup-success-light)";
+  if (band === "warn") return "var(--popup-warning-light)";
+  return "var(--popup-danger-light)";
+}
+
+// Oś czasu podzielona na segmenti ~10 s; poziom w segmencie = poziom
+// na jego koniec (spójnie z wygładzaniem trendu). Prawy koniec = teraz.
+export function buildSegments(history: HistoryPoint[], now: number): Segment[] {
+  const count = Math.round(TOTAL_MS / SEGMENT_MS);
+  const out: Segment[] = [];
+  const sorted = [...history].sort((a, b) => a.t - b.t);
+  let idx = 0;
+  for (let i = 0; i < count; i++) {
+    const end = now - (count - 1 - i) * SEGMENT_MS;
+    const start = end - SEGMENT_MS;
+    let level: number | null = null;
+    while (idx < sorted.length && sorted[idx].t <= end) {
+      level = sorted[idx].level;
+      idx++;
+    }
+    // punkty spoza okna z lewa nie wchodzą
+    if (sorted.length > 0 && start < sorted[0].t && level === null) {
+      level = null;
+    }
+    out.push({ end, level });
+  }
+  return out;
+}
+
+function formatTime(t: number): string {
+  const d = new Date(t);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  const ss = String(d.getSeconds()).padStart(2, "0");
+  return `${hh}:${mm}:${ss}`;
+}
+
+// Widżet z paskiem segmentów czasowych. Pusty element = ukryty.
+export class WidgetView {
+  readonly element: HTMLDivElement;
+  private readonly head: HTMLDivElement;
+  private readonly bar: HTMLDivElement;
+
+  constructor() {
+    this.element = document.createElement("div");
+    this.element.className = "arkbieg-widget";
+    this.element.style.display = "flex";
+    this.element.style.flexDirection = "column";
+    this.element.style.gap = "4px";
+    this.element.style.padding = "6px 8px";
+
+    this.head = document.createElement("div");
+    this.head.className = "arkbieg-widget__head";
+    this.head.style.color = "var(--popup-text)";
+    this.head.style.fontSize = "12px";
+    this.element.appendChild(this.head);
+
+    this.bar = document.createElement("div");
+    this.bar.className = "arkbieg-widget__bar";
+    this.bar.style.display = "flex";
+    this.bar.style.gap = "1px";
+    this.bar.style.height = "14px";
+    this.element.appendChild(this.bar);
+  }
+
+  update(state: WidgetState, now: number): void {
+    if (state.history.length === 0) {
+      // brak historii — element pusty, klient ukrywa widżet
+      this.head.textContent = "";
+      this.bar.textContent = "";
+      this.head.style.display = "none";
+      this.bar.style.display = "none";
+      return;
+    }
+    this.head.style.display = "";
+    this.bar.style.display = "";
+    this.head.textContent = chipText(state);
+
+    this.bar.textContent = "";
+    for (const seg of buildSegments(state.history, now)) {
+      const cell = document.createElement("div");
+      cell.className = "arkbieg-seg";
+      cell.style.flex = "1";
+      if (seg.level !== null) {
+        cell.style.background = bandColor(seg.level);
+        cell.title = `${seg.level}/9 · ${formatTime(seg.end)}`;
+      } else {
+        cell.style.background = "transparent";
+      }
+      this.bar.appendChild(cell);
+    }
+  }
+}
