@@ -41,14 +41,15 @@ export function predictionText(prediction: Prediction): string {
 
 export interface ChipTextInput {
   level: number;
-  trend: Trend;
   prediction: Prediction;
 }
 
-// "▲ bardzo wyczerpany (7/9) · za ~12 lokacji (~40 s): wycieńczony (8/9)"
+// "(7/9) · za ~12 lokacji (~40 s): wycieńczony (8/9)" — wyłącznie licznik
+// i słowna predykcja; nazwę bieżącego poziomu i trend niesie pasek
+// oraz karta szczegółów (tooltip).
 export function chipText(input: ChipTextInput): string {
-  const arrow = trendArrow(input.trend);
-  const head = arrow ? `${arrow} ${levelLabel(input.level)}` : levelLabel(input.level);
+  const idx = Math.min(9, Math.max(0, Math.round(input.level)));
+  const head = `(${idx}/9)`;
   const tail = predictionText(input.prediction);
   return tail ? `${head} · ${tail}` : head;
 }

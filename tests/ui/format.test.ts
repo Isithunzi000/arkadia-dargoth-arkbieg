@@ -83,32 +83,34 @@ test("chip: ruch z predykcja", () => {
     secToBlock: 70_000,
   };
   assert.equal(
-    chipText({ level: 7, trend: "rising", prediction: p }),
-    "▲ bardzo wyczerpany (7/9) · za ~12 lokacji (~40 s): wycieńczony (8/9)",
+    chipText({ level: 7, prediction: p }),
+    "(7/9) · za ~12 lokacji (~40 s): wycieńczony (8/9)",
   );
 });
 
 test("chip: bezruch - tylko czas", () => {
   const p: Prediction = { kind: "rise-stationary", nextLevel: 7, secToNext: 40_000 };
   assert.equal(
-    chipText({ level: 6, trend: "rising", prediction: p }),
-    "▲ wyczerpany (6/9) · za ~40 s: bardzo wyczerpany (7/9)",
+    chipText({ level: 6, prediction: p }),
+    "(6/9) · za ~40 s: bardzo wyczerpany (7/9)",
   );
 });
 
 test("chip: regeneracja", () => {
   const p: Prediction = { kind: "recovery", secToFull: 50_000 };
   assert.equal(
-    chipText({ level: 5, trend: "falling", prediction: p }),
-    "▼ nieco wyczerpany (5/9) · w pełni wypoczęty za ~50 s",
+    chipText({ level: 5, prediction: p }),
+    "(5/9) · w pełni wypoczęty za ~50 s",
   );
 });
 
-test("chip: trend stabilny bez strzalki, bez predykcji sam poziom", () => {
-  assert.equal(
-    chipText({ level: 3, trend: "stable", prediction: { kind: "none" } }),
-    "zmęczony (3/9)",
-  );
+test("chip: bez predykcji sam licznik, bez nazwy i bez strzalki", () => {
+  assert.equal(chipText({ level: 3, prediction: { kind: "none" } }), "(3/9)");
+});
+
+test("chip: wartosci spoza zakresu zaciskane", () => {
+  assert.equal(chipText({ level: 15, prediction: { kind: "none" } }), "(9/9)");
+  assert.equal(chipText({ level: -2, prediction: { kind: "none" } }), "(0/9)");
 });
 
 test("ton: spoczynek ukrywa chip", () => {

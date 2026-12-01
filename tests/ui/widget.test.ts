@@ -78,7 +78,7 @@ test("widzet: naglowek z poziomem i predykcja", () => {
   const head = w.element.querySelector(".arkbieg-widget__head");
   assert.equal(
     head?.textContent,
-    "▲ bardzo wyczerpany (7/9) · za ~12 lokacji (~40 s): wycieńczony (8/9)",
+    "bardzo wyczerpany (7/9) · za ~12 lokacji (~40 s): wycieńczony (8/9)",
   );
 });
 

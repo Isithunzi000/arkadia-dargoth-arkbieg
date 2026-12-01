@@ -1,7 +1,7 @@
 import type { Trend } from "../core/engine.js";
 import type { Prediction } from "../core/prediction.js";
 import { trendBand } from "../core/levels.js";
-import { chipText } from "./format.js";
+import { levelLabel, predictionText } from "./format.js";
 
 export interface HistoryPoint {
   t: number;
@@ -95,7 +95,12 @@ export class WidgetView {
   }
 
   update(state: WidgetState, now: number): void {
-    this.head.textContent = chipText(state);
+    // nagłówek własny widżetu: nazwa poziomu i słowna predykcja
+    // (stopka ma ikonę, pasek i licznik — widżet niesie nazwę w nagłówku)
+    const tail = predictionText(state.prediction);
+    this.head.textContent = tail
+      ? `${levelLabel(state.level)} · ${tail}`
+      : levelLabel(state.level);
 
     this.bar.textContent = "";
     for (const seg of buildSegments(state.history, now)) {

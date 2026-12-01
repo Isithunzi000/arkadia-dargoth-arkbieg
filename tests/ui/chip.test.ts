@@ -13,13 +13,19 @@ const RISE_MOTION: Prediction = {
   secToBlock: 70_000,
 };
 
-test("chip: struktura z klasami chipow klienta", () => {
+test("chip: struktura z klasami chipow klienta, ikona zmeczenia i pasek", () => {
   const view = new ChipView(() => undefined);
   assert.ok(view.element.classList.contains("chip"));
   assert.ok(view.element.querySelector(".chip__val"));
+  // ikona jak w natywnym wskazniku zmeczenia klienta
+  const ico = view.element.querySelector(".chip__ico");
+  assert.equal(ico?.textContent, "💤");
+  // graficzna reprezentacja zmeczenia: tor + wypelnienie
+  assert.ok(view.element.querySelector(".arkbieg-chip__bar"));
+  assert.ok(view.element.querySelector(".arkbieg-chip__fill"));
 });
 
-test("chip: renderuje tekst stanu z predykcja", () => {
+test("chip: renderuje licznik i slowna predykcje", () => {
   const view = new ChipView(() => undefined);
   view.update({
     level: 7, trend: "rising", mode: "motion",
@@ -28,7 +34,7 @@ test("chip: renderuje tekst stanu z predykcja", () => {
   const val = view.element.querySelector(".chip__val");
   assert.equal(
     val?.textContent,
-    "▲ bardzo wyczerpany (7/9) · za ~12 lokacji (~40 s): wycieńczony (8/9)",
+    "(7/9) · za ~12 lokacji (~40 s): wycieńczony (8/9)",
   );
 });
 
@@ -42,35 +48,51 @@ test("chip: kolor wartosci zawsze z tokena popup-text", () => {
   assert.equal(val.style.color, "var(--popup-text)");
 });
 
-test("chip: ton ostrzezenia daje klase chip--warn i kropke warning-light", () => {
+test("chip: ton ostrzezenia daje klase chip--warn i pasek warning-light", () => {
   const view = new ChipView(() => undefined);
   view.update({
     level: 6, trend: "rising", mode: "motion",
     prediction: RISE_MOTION, warningLevel: 6, hideChipAtRest: true,
   });
   assert.ok(view.element.classList.contains("chip--warn"));
-  const dot = view.element.querySelector(".arkbieg-chip__dot") as HTMLElement;
-  assert.equal(dot.style.background, "var(--popup-warning-light)");
+  const fill = view.element.querySelector(".arkbieg-chip__fill") as HTMLElement;
+  assert.equal(fill.style.background, "var(--popup-warning-light)");
 });
 
-test("chip: poziom 8 daje chip--danger", () => {
+test("chip: poziom 8 daje chip--danger i pasek danger-light", () => {
   const view = new ChipView(() => undefined);
   view.update({
     level: 8, trend: "rising", mode: "motion",
     prediction: RISE_MOTION, warningLevel: 6, hideChipAtRest: true,
   });
   assert.ok(view.element.classList.contains("chip--danger"));
-  const dot = view.element.querySelector(".arkbieg-chip__dot") as HTMLElement;
-  assert.equal(dot.style.background, "var(--popup-danger-light)");
+  const fill = view.element.querySelector(".arkbieg-chip__fill") as HTMLElement;
+  assert.equal(fill.style.background, "var(--popup-danger-light)");
 });
 
-test("chip: spoczynek na poziomie 0-2 czysci element (ukryty)", () => {
+test("chip: pasek pokazuje poziom w procentach wypelnienia", () => {
+  const view = new ChipView(() => undefined);
+  view.update({
+    level: 7, trend: "rising", mode: "motion",
+    prediction: RISE_MOTION, warningLevel: 6, hideChipAtRest: true,
+  });
+  const fill = view.element.querySelector(".arkbieg-chip__fill") as HTMLElement;
+  assert.equal(fill.style.width, "78%");
+  view.update({
+    level: 0, trend: "stable", mode: "motion",
+    prediction: { kind: "none" }, warningLevel: 6, hideChipAtRest: true,
+  });
+  assert.equal(fill.style.width, "0%");
+});
+
+test("chip: spoczynek na poziomie 0-2 czysci wartosc i chowa element", () => {
   const view = new ChipView(() => undefined);
   view.update({
     level: 1, trend: "stable", mode: "stationary",
     prediction: { kind: "none" }, warningLevel: 6, hideChipAtRest: true,
   });
-  assert.equal(view.element.textContent, "");
+  const val = view.element.querySelector(".chip__val");
+  assert.equal(val?.textContent, "");
   assert.equal(view.element.style.display, "none"); // brak pustej ramki
   assert.ok(!view.element.classList.contains("chip--warn"));
   assert.ok(!view.element.classList.contains("chip--danger"));
@@ -91,20 +113,20 @@ test("chip: powrot ze spoczynku pokazuje element z powrotem", () => {
   assert.ok(view.element.textContent !== "");
 });
 
-test("chip: stan neutralny kropka w text-faint, ruch na niskim poziomie success-light", () => {
+test("chip: niski poziom — pasek w success-light niezaleznie od trendu", () => {
   const view = new ChipView(() => undefined);
   view.update({
     level: 3, trend: "stable", mode: "motion",
     prediction: { kind: "none" }, warningLevel: 6, hideChipAtRest: true,
   });
-  let dot = view.element.querySelector(".arkbieg-chip__dot") as HTMLElement;
-  assert.equal(dot.style.background, "var(--popup-text-faint)");
+  const fill = view.element.querySelector(".arkbieg-chip__fill") as HTMLElement;
+  assert.equal(fill.style.background, "var(--popup-success-light)");
   view.update({
     level: 3, trend: "rising", mode: "motion",
     prediction: { kind: "none" }, warningLevel: 6, hideChipAtRest: true,
   });
-  dot = view.element.querySelector(".arkbieg-chip__dot") as HTMLElement;
-  assert.equal(dot.style.background, "var(--popup-success-light)");
+  const fill2 = view.element.querySelector(".arkbieg-chip__fill") as HTMLElement;
+  assert.equal(fill2.style.background, "var(--popup-success-light)");
 });
 
 test("chip: klik otwiera okno ustawien", () => {

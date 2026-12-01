@@ -175,13 +175,13 @@ async function setup(startMs = 0, opts: { legacyTooltip?: boolean } = {}) {
 test("integracja: metadane pluginu", async () => {
   const { info } = await setup();
   assert.equal(info.name, "ArkBieg");
-  assert.equal(info.version, "1.0.6");
+  assert.equal(info.version, "1.0.7");
 });
 
 test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
   const { footer } = await setup();
   const val = footer.element?.querySelector(".chip__val");
-  assert.ok(val?.textContent?.includes("zmęczony (3/9)"));
+  assert.ok(val?.textContent?.includes("(3/9)"));
 });
 
 test("integracja: pelny scenariusz sesji — ruch, tempo, wzrost, blokada", async () => {
@@ -196,7 +196,8 @@ test("integracja: pelny scenariusz sesji — ruch, tempo, wzrost, blokada", asyn
   clock.advance(5000);
   (api as any).events.emit("gmcp.char.state", { fatigue: 5 });
   const val = footer.element?.querySelector(".chip__val");
-  assert.ok(val?.textContent?.startsWith("▲ nieco wyczerpany (5/9)"));
+  assert.ok(val?.textContent?.startsWith("(5/9)"));
+  assert.ok(val?.textContent?.includes("za ~")); // slowna predykcja
   // zablokowany ruch
   (api as any).triggers.fire("Ruszasz marszem na polnoc, lecz geste krzaki zatrzymuja cie.");
   // widżet ma historię segmentów
@@ -255,7 +256,7 @@ test("integracja: stopka aktualizowana wylacznie przez uchwyt klienta", async ()
   (api as any).events.emit("gmcp.char.state", { fatigue: 5 });
   assert.equal(footer.lastVisible, true);
   const last = footer.contentCalls[footer.contentCalls.length - 1] as HTMLElement;
-  assert.ok(last.querySelector(".chip__val")?.textContent?.includes("nieco wyczerpany (5/9)"));
+  assert.ok(last.querySelector(".chip__val")?.textContent?.includes("(5/9)"));
 });
 
 test("integracja: przy niskim zmeczeniu w bezruchu stopka ukryta przez uchwyt", async () => {
@@ -280,7 +281,7 @@ test("integracja: stary klient bez tooltipu update nie blokuje odswiezania", asy
   (api as any).events.emit("gmcp.char.state", { fatigue: 5 });
   (api as any).events.emit("gmcp.char.state", { fatigue: 6 });
   const val = footer.element?.querySelector(".chip__val");
-  assert.ok(val?.textContent?.startsWith("▲ wyczerpany (6/9)")); // chip dziala
+  assert.ok(val?.textContent?.startsWith("(6/9)")); // chip dziala
   assert.ok((widget.element?.textContent ?? "").length > 0); // widzet dziala
 });
 

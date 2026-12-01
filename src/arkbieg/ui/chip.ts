@@ -11,19 +11,19 @@ export interface ChipState {
   hideChipAtRest: boolean;
 }
 
-const TONE_DOT: Record<string, string> = {
-  faint: "var(--popup-text-faint)",
+const TONE_FILL: Record<"ok" | "warn" | "danger", string> = {
   ok: "var(--popup-success-light)",
   warn: "var(--popup-warning-light)",
   danger: "var(--popup-danger-light)",
 };
 
-// Wskaźnik w stopce: geometria i klasy chipów klienta, wartość w kolorze
-// tekstu popup, stan niesiony kropką i obwódką. Ukryty ton = element
+// Wskaźnik w stopce jak natywny wskaźnik zmęczenia klienta: ikona 💤,
+// cienki pasek z wypełnieniem proporcjonalnym do poziomu (kolor = pasmo
+// stanu), licznik (x/9) i słowna predykcja. Ukryty ton = element
 // display:none, bez pustej ramki.
 export class ChipView {
   readonly element: HTMLSpanElement;
-  private readonly dot: HTMLSpanElement;
+  private readonly fill: HTMLSpanElement;
   private readonly val: HTMLSpanElement;
   private lastTone: ChipTone = "ok";
 
@@ -33,13 +33,23 @@ export class ChipView {
 
     const ico = document.createElement("span");
     ico.className = "chip__ico";
-    this.dot = document.createElement("span");
-    this.dot.className = "arkbieg-chip__dot";
-    this.dot.style.display = "inline-block";
-    this.dot.style.width = "8px";
-    this.dot.style.height = "8px";
-    this.dot.style.borderRadius = "50%";
-    ico.appendChild(this.dot);
+    ico.textContent = "💤";
+
+    // graficzna reprezentacja zmęczenia: tor + wypełnienie = poziom/9
+    const bar = document.createElement("span");
+    bar.className = "arkbieg-chip__bar";
+    bar.style.display = "inline-block";
+    bar.style.width = "36px";
+    bar.style.height = "4px";
+    bar.style.borderRadius = "2px";
+    bar.style.background = "var(--popup-border-subtle)";
+    bar.style.overflow = "hidden";
+    this.fill = document.createElement("span");
+    this.fill.className = "arkbieg-chip__fill";
+    this.fill.style.display = "block";
+    this.fill.style.height = "100%";
+    this.fill.style.width = "0%";
+    bar.appendChild(this.fill);
 
     const text = document.createElement("span");
     text.className = "chip__text";
@@ -49,6 +59,7 @@ export class ChipView {
     text.appendChild(this.val);
 
     this.element.appendChild(ico);
+    this.element.appendChild(bar);
     this.element.appendChild(text);
     this.element.addEventListener("click", onOpen);
   }
@@ -66,22 +77,21 @@ export class ChipView {
     if (tone === "hidden") {
       // calkowite ukrycie — bez pustej ramki w stopce
       this.element.style.display = "none";
+      this.val.textContent = "";
       return;
     }
     this.element.style.display = "";
 
     this.val.textContent = chipText(state);
 
+    const pct = Math.round((Math.min(9, Math.max(0, state.level)) / 9) * 100);
+    this.fill.style.width = `${pct}%`;
+    this.fill.style.background = TONE_FILL[tone];
+
     if (tone === "warn") {
       this.element.classList.add("chip--warn");
-      this.dot.style.background = TONE_DOT.warn;
     } else if (tone === "danger") {
       this.element.classList.add("chip--danger");
-      this.dot.style.background = TONE_DOT.danger;
-    } else if (state.trend === "stable") {
-      this.dot.style.background = TONE_DOT.faint;
-    } else {
-      this.dot.style.background = TONE_DOT.ok;
     }
   }
 }
