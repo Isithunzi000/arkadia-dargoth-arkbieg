@@ -161,15 +161,38 @@ są bezpieczne; parsowane teksty gry i tak przychodzą jako ASCII.
 
 ## Ryzyka / niewiadome
 
-1. **Granulacja `fatigue` (0–8) vs 10 tekstowych poziomów** — mapowanie
-   poziomów tekstowych na wartości GMCP do ustalenia z logów.
-2. **`mapMove` a faktyczne wejście na lokację** — czy zdarzenie odpala
-   się też przy przemieszczeniach nie-ruchowych (teleport, wpadnięcie
-   do dziury) — do sprawdzenia w testach; dla tempomatu akceptowalne.
+1. ~~Granulacja `fatigue` (0–8) vs 10 tekstowych poziomów~~ —
+   ROZSTRZYGNIĘTE: 0–9 (logi + klient Delwinga + skrypty tjurczyka,
+   docs/04).
+2. **`mapMove` a faktyczne wejście na lokację** — ZWERYFIKOWANE w
+   źródłach klienta (`PositionTracker.ts`): zdarzenie emituje
+   `sendMapMove()` przy każdym umieszczeniu na lokacji (`setMapRoom`,
+   `moveBack`, kroki w przód); wycisza je wyłącznie suppress-flag przy
+   renderowaniu wyciszonym przez własne skrypty klienta
+   (`renderRoomByIdSilently`, `StepShadow`). Dla ruchu gracza = pełny
+   sygnał wejścia na lokację. Teleport/dziura: też przechodzi przez
+   `setMapRoom`, więc liczy się jako zmiana lokacji — dla tempomatu
+   akceptowalne (i tak liczy się tempo z samych wejść).
 3. **Czy `Char.State` przychodzi też gdy się NIE zmienia** — specyfikacja
    mówi „przy zmianie stanu", więc brak zdarzenia ≠ brak zmiany; plugin
    musi rozróżniać „stan stabilny" od „brak świeżych danych"
-   (np. timeout).
+   (np. timeout). Semantyka potwierdzona w źródłach klienta
+   (`charStateStore.ts`).
+
+## Tempo ruchu — wzorzec parsowania z klienta (zweryfikowany)
+
+Klient sam parsuje tempo komendą ruchu
+(`src/client/scripts/move.ts`):
+
+```
+/^Ruszasz (?:niespiesznie|marszem|truchtem|biegiem|szybkim biegiem) na (?<direction>[A-Za-z\-]+)\.$/
+```
+
+ArkBieg stosuje ten sam kształt wzorca, poszerzony o `razno`
+(6. tempo z logów: 2553× `razno`, docs/03). Zablokowane ruchy
+(wzorce z `teamBlockers.ts`/`labyrinth.ts`): „Ruszasz …, lecz …"
+— bez zmiany lokacji, brak `mapMove`; dopasowanie wyłącznie pełnego
+„Ruszasz <tempo> na <dir>." z kropką kończącą eliminuje je.
 
 ## Pełny dokument GMCP w projekcie
 
