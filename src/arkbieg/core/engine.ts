@@ -15,6 +15,10 @@ const AUTO_K = 4;
 const AUTO_MAX_MS = 120_000;
 // Jedna podłoga dla jedynego okna pomiaru zmian w bezruchu.
 const AUTO_REST_FLOOR_MS = 45_000;
+// Zapamiętana ostatnia zmierzona stawka regeneracji żyje w RAM co
+// najwyżej tyle ponad ostatni świeży pomiar; starsza wygasa do
+// „brak pomiaru" — stawka z poprzedniej fazy gry przestaje być wiarygodna.
+const RECOVERY_FALLBACK_MAX_AGE_MS = 5 * 60_000;
 // Postój krótszy niż ten próg nie zeruje filtra poziomu — kroki
 // przesunięcia i krótkie pauzy nie mogą mrugać kierunkiem.
 const FILTER_RESET_AFTER_STAND_MS = 10_000;
@@ -84,6 +88,11 @@ export class FatigueEngine {
   private sessionMs = 0;
 
   private lastMoveMs: number | null = null;
+  // Ostatnia świeża mediana regeneracji i czas jej policzenia — zapas
+  // dla pierwszych sekund postoju, gdy okno czasowe jest puste (wznowiony
+  // bieg wymazał odstępy). Wyłącznie RAM, zerowane przy zmianie postaci.
+  private lastRecoveryMs: number | null = null;
+  private lastRecoveryAtMs: number | null = null;
   private lastTickMs: number;
 
   constructor(opts: {
@@ -248,8 +257,22 @@ export class FatigueEngine {
       if (drop <= 0) continue;
       intervals.push((b.t - a.t) / drop);
     }
-    if (intervals.length === 0) return null;
-    return median([...intervals].sort((x, y) => x - y));
+    if (intervals.length === 0) {
+      // Okno puste: zapas z ostatniego świeżego pomiaru, dopóki nie
+      // wygaśnie; brak zapasu = jawny brak pomiaru, nigdy zgadywana wartość.
+      if (
+        this.lastRecoveryMs !== null &&
+        this.lastRecoveryAtMs !== null &&
+        now - this.lastRecoveryAtMs <= RECOVERY_FALLBACK_MAX_AGE_MS
+      ) {
+        return this.lastRecoveryMs;
+      }
+      return null;
+    }
+    const fresh = median([...intervals].sort((x, y) => x - y));
+    this.lastRecoveryMs = fresh;
+    this.lastRecoveryAtMs = now;
+    return fresh;
   }
 
   // Zmierzone sekundy na poziom wzrostu bez ruchu (okno pomiaru
@@ -318,6 +341,8 @@ export class FatigueEngine {
     this.sessionMs = 0;
     this.lastMoveMs = null;
     this.lastTickMs = this.clock.now();
+    this.lastRecoveryMs = null;
+    this.lastRecoveryAtMs = null;
     this.filter.reset();
   }
 }

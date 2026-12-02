@@ -277,3 +277,74 @@ test("postoj: spadki 9-8-7 bez ruchu po zalogowaniu = wektor regeneracji z pomia
   // też jest realnym czasem regeneracji na poziomie 9
   assert.equal(r.secToFull, 91_000);
 });
+
+// Zapamiętana stawka regeneracji (1.0.18): ostatni świeży pomiar służy jako
+// zapas, gdy okno czasowe jest puste (wznowiony bieg wymazał odstępy), ale
+// tylko młodszy niż 5 minut; w RAM, zerowane przy zmianie postaci.
+const setupRecovery = () => {
+  const clock = new ManualClock(0);
+  const tracker = new PaceTracker(() => clock.now());
+  const engine = new FatigueEngine({
+    clock,
+    histMs: 20_000,
+    restMs: 45_000,
+    standing: () => tracker.isStanding(),
+  });
+  return { clock, engine };
+};
+
+// jeden spadek 9->8 po 16 s + 8->7 po 10 s = mediana 13 s, koniec okna ~45 s
+const measureRecovery = (engine: FatigueEngine, clock: ManualClock) => {
+  engine.setLevel(9);
+  clock.advance(16_000);
+  engine.setLevel(8);
+  clock.advance(10_000);
+  engine.setLevel(7);
+  clock.advance(20_000); // wyjście poza koniec ostatniego odstępu
+  return engine.recoverySecondsPerLevel(); // 13_000, zapisuje stawkę
+};
+
+test("regeneracja: zapamiętana stawka służy jako zapas gdy okno puste", () => {
+  const { clock, engine } = setupRecovery();
+  assert.equal(measureRecovery(engine, clock), 13_000);
+  clock.advance(60_000); // okno 45 s puste, wiek stawki 60 s < 5 min
+  assert.equal(engine.recoverySecondsPerLevel(), 13_000);
+});
+
+test("regeneracja: zapas wygasa po 5 minutach bez świeżego pomiaru", () => {
+  const { clock, engine } = setupRecovery();
+  measureRecovery(engine, clock);
+  clock.advance(60_000);
+  assert.equal(engine.recoverySecondsPerLevel(), 13_000); // jeszcze żywy
+  clock.advance(4 * 60_000 + 15_000); // łącznie ponad 5 min od zapisu
+  assert.equal(engine.recoverySecondsPerLevel(), null);
+});
+
+test("regeneracja: świeży pomiar nadpisuje zapamiętaną stawkę", () => {
+  const { clock, engine } = setupRecovery();
+  measureRecovery(engine, clock);
+  clock.advance(60_000); // zapas 13 s działa
+  assert.equal(engine.recoverySecondsPerLevel(), 13_000);
+  clock.advance(120_000);
+  engine.setLevel(8); // wzrost w biegu - rodziela pary historii
+  clock.advance(20_000);
+  engine.setLevel(7); // nowy spadek po 20 s
+  clock.advance(25_000); // koniec odstępu w oknie 45 s
+  assert.equal(engine.recoverySecondsPerLevel(), 20_000); // świeży nadpisuje
+  clock.advance(60_000); // okno puste, nowy zapas młodszy niż 5 min
+  assert.equal(engine.recoverySecondsPerLevel(), 20_000);
+});
+
+test("regeneracja: zmiana postaci zeruje zapamiętaną stawkę", () => {
+  const { clock, engine } = setupRecovery();
+  measureRecovery(engine, clock);
+  clock.advance(60_000);
+  assert.equal(engine.recoverySecondsPerLevel(), 13_000);
+  engine.reset();
+  assert.equal(engine.recoverySecondsPerLevel(), null);
+});
+
+test("regeneracja: puste okno bez zapisanego pomiaru = brak pomiaru", () => {
+  const { engine } = setupRecovery();
+  assert.equal(engine.recoverySecondsPerLevel(), null);
+});
