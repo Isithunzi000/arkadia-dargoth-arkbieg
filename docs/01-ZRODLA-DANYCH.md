@@ -93,50 +93,77 @@ Analiza 576 sesji (ruch.tsv + surowe logi):
   tempem od ostatniego zakotwiczenia (nowy odczyt GMCP albo zmiana
   współczynnika zakotwicza od nowa), więc odliczanie do ekstremu tyka
   co sekundę; autorytet poziomu pozostaje GMCP (ekstrapolacja w czasie,
-  nie nowe źródło danych). Przełączanie trybu z histerezą (stan
-  ruchu z okna od ostatniego `mapMove`), inaczej
-  chip skacze między trybami przy chwilowym postoju. W trybie
-  stacjonarnym ticki są impulsowe (rundy walki) — wygładzanie w oknie
-  czasowym. W trybie ruchu trend liczy się od początku bieżącego
-  odcinka ruchu (poziom z pierwszego kroku po przerwie >= histerezy):
-  surowe okno czasowe sięgałoby jeszcze do odpoczynku sprzed biegu
-  i zgłaszało fałszywy kierunek (hotfix 1.0.5).
+  nie nowe źródło danych). Od 1.0.14 tryb (ruch/postój) bierze się
+  z detektora postoju trackera tempa (próg z mediany okna, zacisk
+  [1,2; 2,5] s — decyzja poniżej), nie z histerezy ruchu: reakcja
+  na postój w całym UI ≤ 2,5 s zamiast 20 s. W trybie stacjonarnym
+  ticki są impulsowe (rundy walki) — pomiar w oknie czasowym.
+  Kierunek od 1.0.13 liczy filtr alfa-beta; od 1.0.14 postój
+  (poziom 1–8) oznacza regenerację od razu, bez czekania na pierwszy
+  spadek GMCP (zmierzone ~10 s/poziom, docs/05) — z granicą uczciwości:
+  wzrost poziomu od początku postoju pokazuje kierunek rosnący,
+  nigdy nie wolno pokazać spadku wbrew GMCP.
 - **Parametry wyznaczone empirycznie z logów (2026-12-01, docs/03):**
-  - *Okno histerezy ruchu:* **domyślnie 20 s** (dozwolone 5–60 s,
-    krok 5 s). Proxy `mapMove`: mediana odstępu między udanymi
-    wejściami na lokację 4,7 s; pasożytnicze przełączenia
-    koncentrują się w paśmie 15–20 s (1767 zdarzeń na 26 tys.
-    przejść); powyżej 20 s przerwy są już semantycznie postojami.
-  - *Okno wygładzania trendu (tryb stacjonarny):* **domyślnie 45 s**
-    (dozwolone 15–120 s, krok 5 s). Mediana interwału między tickami
-    przyrostu w bezruchu 25,9 s (p25 19,1 s / p75 39,0 s); okno 45 s
-    pokrywa ~1,7 interwału, czyli 1–2 przejścia poziomu. próbka
-    ograniczona (88 interwałów, 95 zdarzeń, 7 sesji).
-  - *Okno pomiaru tempa regeneracji:* **domyślnie 60 s** (dozwolone
-    30–120 s, krok 5 s). Mediana spadku w bezruchu 20 s/poziom
-    (p25 9–11 s / p75 25–30 s; n=81 epizodów, 4 sesje z testów LIVE
-    01.12.2026); wcześniejszy szacunek ~10 s/poziom (docs/05, duża
-    próbka). Okno 60 s pokrywa 2–6 przejść w obu wariantach; osobne,
-    zwykle dłuższe okno, bo spadki są rzadsze niż ticki przyrostu
-    (hotfix 1.0.5).
+  - *Histereza ruchu (stała wewnętrzna od 1.0.14):* **20 s**. Służy
+    wyłącznie do rozdziału statystyk ruch/bezruch i podziału odcinków
+    biegu; nie steruje już reakcją UI na postój (to robi detektor
+    tempa). Uzasadnienie: proxy `mapMove` — mediana odstępu między
+    udanymi wejściami na lokację 4,7 s; pasożytnicze przełączenia
+    koncentrują się w paśmie 15–20 s; powyżej 20 s przerwy są już
+    semantycznie postojami.
+  - *Jedyne okno pomiaru zmian w bezruchu (od 1.0.14):* **auto**
+    (lub 30–120 s, krok 5 s; podłoga auto 45 s, sufit 120 s).
+    Karmi zarówno pomiar narastania, jak i regeneracji — wcześniejsze
+    dwa osobne okna (45 s / 60 s) scalono, bo różnica nie wynosiła
+    się z pomiarów. Mediana interwału między tickami przyrostu w
+    bezruchu 25,9 s (p25 19,1 s / p75 39,0 s; próbka ograniczona,
+    88 interwałów). Mediana spadku w bezruchu ~10 s/poziom (docs/05,
+    duża próbka) i 20 s/poziom (n=81 epizodów, docs/03).
 
-## Adaptacyjne okna uśredniania (decyzja 2026-12-01, wydanie 1.0.6)
+## Adaptacyjne okno uśredniania (decyzja 2026-12-01, wydanie 1.0.6; scalone w 1.0.14)
 
 Stałe okno (45 s / 60 s) jest dobre dla typowego tempa, ale zawodzi na
 obu krańcach: przy szybkich zmianach (walka — ticki co kilka sekund)
 reaguje ze spóźnieniem, a przy rzadkich (postoje) uśrednia na tyle
-krótko, że odczyt skacze. Decyzja: wartością domyślną obu okien jest
-**„automatycznie"**; ręczne wartości z dotychczasowych zakresów zostają
-jako opcja dla gracza.
+krótko, że odczyt skacze. Decyzja: wartością domyślną jest
+**„automatycznie"**; ręczne wartości z zakresu zostają jako opcja.
+Od 1.0.14 działa jedno wspólne okno pomiaru zmian w bezruchu
+(narastanie i regeneracja), wcześniejsze dwa okna scalono.
 
-Wzór (dla każdego z okien osobno):
+Wzór:
 
     okno = zacisk(4 × mediana(odstępy między kolejnymi zmianami poziomu
-           z ostatnich 120 s), podłoga, 120 s)
+           z ostatnich 120 s), podłoga 45 s, sufit 120 s)
 
 - Odstępy liczone po parach zdarzeń, których koniec mieści się w
   horyzoncie 120 s; brak takiej pary → podłoga (zachowanie jak przy
   braku danych).
+
+## Jedna definicja postoju (decyzja 2026-12-02, wydanie 1.0.14)
+
+Testy LIVE 1.0.13 wykazały rozjazd definicji „stoję": tempo wykrywało
+postój w ≤ 2,5 s (detektor z mediany okna), a kierunek i predykcja
+wisiały na zastałym stanie z biegu przez 20–35 s (histereza ruchu
+20 s + filtr alfa-beta zasilany wyłącznie zdarzeniami GMCP, z których
+pierwszy spadek przychodzi ~10 s po stopie). Decyzja: `PaceTracker`
+wystawia jawny stan postoju (ten sam próg co detektor M1, bez górnej
+granicy — postój dłuższy niż 15 s to nadal postój, tylko tempo
+bieżące wygasło) i stan ten jest jedynym źródłem prawdy dla trybu
+predykcji, kierunku oraz widoczności chipa. Reguły:
+
+- Postój + poziom 1–8 → kierunek ▼ (regeneracja, zmierzona ~10 s/
+  poziom) od razu po detekcji; wyjątek: poziom wyższy niż na wejściu
+  w postój → ▲ (narastanie w bezruchu), nigdy spadek wbrew GMCP.
+- Dno (0) i sufit (9) zamykają kierunek jak dotychczas.
+- Predykcja przestaje dryfować w górę w momencie detekcji; bez
+  zmierzonego tempa regeneracji pokazuje jawny napis
+  „regeneracja (brak pomiaru)" zamiast pustki.
+- Po > 15 s postoju tempo bieżące wygasa — w chipie segment pokazuje
+  „—" zamiast znikać bez słowa.
+- Histereza ruchu 20 s i limit próbek tempa (60) stały się stałymi
+  wewnętrznymi; z zakładki ustawień wypadły razem z jednym z dwóch
+  okien pomiaru bezruchu (został jeden rząd „Pomiar zmian w
+  bezruchu": auto/30–120 s).
 - Podłoga wygładzania 45 s, podłoga regeneracji 60 s — dotychczasowe
   wartości domyślne, więc przy braku danych plugin zachowuje się jak
   wersja 1.0.5.
