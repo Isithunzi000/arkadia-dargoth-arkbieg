@@ -256,7 +256,11 @@ Dwa odczyty o różnych zadaniach:
   gdzie najnowszy to odstęp cząstkowy od ostatniego ruchu — rośnie co
   sekundę, więc przyspieszanie i zwalnianie widać na żywo; ponad 15 s
   bez ruchu = brak tempa. Tylko świeży pomiar z sesji (bez zapasu —
-  wyświetlane liczby są zmierzone, nie przenoszone).
+  wyświetlane liczby są zmierzone, nie przenoszone). Od 1.0.12
+  stanie ma priorytet: gdy odstęp cząstkowy przekroczy 2× średnią
+  pełnych odstępów, pokazywany jest czysty czas od ostatniego kroku
+  (rosnący 1:1) — stanie widać natychmiast, bez rozmycia starym
+  tempem biegu.
 - **Mediana** (zakładka Statystyki): spokojny odczyt z okna 45 s z
   liczbą pomiarów — do kalibracji i wiarygodnego odczytu.
 
