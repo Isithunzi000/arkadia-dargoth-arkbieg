@@ -61,9 +61,14 @@ export class FatigueEngine {
   // Poziom z chwili wejścia w postój — granica uczciwości kierunku:
   // wzrost powyżej niej w trakcie postoju = narastanie, nie regeneracja.
   private standLevel: number | null = null;
-  // Chwila wejścia w postój — zerowanie stawki filtra po wyjściu
-  // liczy się od pierwszego tiku kierunku na wolnym detektorze.
+  // Chwila wejścia w postój.
   private standStartMs: number | null = null;
+  // Wyjście z postoju zakłada wzrost (ruszenie = zmęczenie): kierunek
+  // ▲ od razu, zanim filtr dostanie pierwszy impuls GMCP. Założenie
+  // żyje tylko bez decydującego pomiaru — pierwszy odczyt GMCP w obie
+  // strony je zdejmuje (pomiar wygrywa z założeniem). Sufit 9/9 i dno
+  // 0/9 zachowują pierwszeństwo.
+  private assumeRisingAfterStand = false;
 
   get level(): number {
     return this.curLevel;
@@ -215,8 +220,12 @@ export class FatigueEngine {
   // walka, zioło, choroba), kierunek rośnie — nawet do 9/9 — nie wolno
   // pokazywać spadku wbrew GMCP. Sufit zamyka kierunek wyłącznie w ruchu
   // (wzrost nadal niemożliwy). Wyjście z postoju zeruje filtr:
-  // ujemna stawka z fazy regeneracji nie przecieka do fazy biegu,
-  // kierunek "—" do pierwszego odczytu GMCP.
+  // ujemna stawka z fazy regeneracji nie przecieka do fazy biegu.
+  // Od 1.0.21 wyjście dodatkowo zakłada wzrost: ruszenie = zmęczenie,
+  // więc kierunek ▲ pojawia się od razu — składowe wektora ruchu
+  // (średnia poziomów/lokację, tempo kroku z zapisu) i tak przeżywają
+  // postój, a zamrożony był wyłącznie kierunek. Założenie trwa do
+  // pierwszego decydującego odczytu GMCP, który je prostuje.
   // W ruchu: filtr alfa-beta — łapie prawdziwą zmianę po 1 przejściu
   // i mniej drga niż reguła pierwszy/ostatni z okna czasowego.
   filteredTrend(): Trend {
@@ -239,14 +248,26 @@ export class FatigueEngine {
       // liczy gałąź uczciwości, nie filtr, a responsywny filtr (limit
       // dt) odtwarza kierunek po pierwszym przejściu GMCP.
       this.filter.zeroRate();
+      // Ruszenie = zmęczenie: kierunek w górę od razu, zanim filtr
+      // dostanie pierwszy impuls GMCP. Założenie zdejmuje wyłącznie
+      // decydujący pomiar (niżej) — nigdy nie wygrywa ze spadkiem
+      // odczytanym z GMCP.
+      this.assumeRisingAfterStand = true;
     }
     this.standLevel = null;
     this.standStartMs = null;
     if (this.curLevel >= 9) return "stable";
     const eps = 1 / 45_000; // wolniej niż 1 poziom na 45 s = stabilny
     const rate = this.filter.ratePerMs();
-    if (rate > eps) return "rising";
-    if (rate < -eps) return "falling";
+    if (rate > eps) {
+      this.assumeRisingAfterStand = false;
+      return "rising";
+    }
+    if (rate < -eps) {
+      this.assumeRisingAfterStand = false;
+      return "falling";
+    }
+    if (this.assumeRisingAfterStand) return "rising";
     return "stable";
   }
 
@@ -350,6 +371,7 @@ export class FatigueEngine {
     this.hasLevel = false;
     this.standLevel = null;
     this.standStartMs = null;
+    this.assumeRisingAfterStand = false;
     this.history = [];
     this.motionSamples = [];
     this.levelChanges = 0;

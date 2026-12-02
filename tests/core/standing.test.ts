@@ -163,7 +163,7 @@ test("postoj: narastanie w bezruchu powyzej poziomu wejscia = wzrost, takze do 9
   assert.equal(engine.filteredTrend(), "rising");
 });
 
-test("wznowienie: po postoju >= 10 s kierunek czysty do GMCP (reset filtra)", () => {
+test("wznowienie: po postoju >= 10 s kierunek zakladany w gore do GMCP (reset filtra)", () => {
   const s = scenario();
   s.clock.advance(3_000); // wejscie w postoj
   s.engine.filteredTrend(); // tik odswiezania — kotwica poczatku postoju
@@ -177,16 +177,17 @@ test("wznowienie: po postoju >= 10 s kierunek czysty do GMCP (reset filtra)", ()
   s.clock.advance(670); s.engine.noteMapMove(); s.tracker.noteMove();
   s.clock.advance(670); s.engine.noteMapMove(); s.tracker.noteMove();
   assert.equal(s.tracker.isStanding(), false);
-  // stara stawka z fazy postoju nie przecieka do fazy biegu
-  assert.equal(s.engine.filteredTrend(), "stable");
+  // stara stawka z fazy postoju nie przecieka do fazy biegu; od 1.0.21
+  // ruszenie zaklada wzrost — kierunek i predykcja od razu, GMCP prostuje
+  assert.equal(s.engine.filteredTrend(), "rising");
   const r = predictNow(s);
-  assert.equal(r.prediction.kind, "none");
+  assert.equal(r.prediction.kind, "rise-motion");
   // pierwszy odczyt GMCP w gore ustawia kierunek (1 przejscie)
   s.engine.setLevel(3);
   assert.equal(s.engine.filteredTrend(), "rising");
 });
 
-test("wznowienie: krotki postoj zeruje stawke — kierunek czysty do pierwszego GMCP", () => {
+test("wznowienie: krotki postoj zeruje stawke — kierunek zakladany w gore do pierwszego GMCP", () => {
   const s = scenario();
   s.clock.advance(3_000); // wejscie w postoj
   s.clock.advance(2_000);
@@ -197,8 +198,9 @@ test("wznowienie: krotki postoj zeruje stawke — kierunek czysty do pierwszego 
   s.clock.advance(670); s.engine.noteMapMove(); s.tracker.noteMove();
   assert.equal(s.tracker.isStanding(), false);
   s.engine.filteredTrend(); // tik odswiezania (co 1 s) — zerowanie przy wyjsciu
-  // bez przecieku ujemnej stawki z postoju kierunek jest czysty (1.0.20)
-  assert.equal(s.engine.filteredTrend(), "stable");
+  // bez przecieku ujemnej stawki z postoju kierunek nie pokazuje
+  // regeneracji w biegu — od 1.0.21 ruszenie zaklada wzrost
+  assert.equal(s.engine.filteredTrend(), "rising");
   // pierwszy wzrost po wznowieniu ustawia kierunek po 1 przejsciu;
   // kroki co 2 s utrzymuja tryb biegu
   for (let i = 0; i < 10; i++) {
@@ -485,8 +487,9 @@ test("wznowienie 1.0.20: krótki postój nie przecieka ujemnej stawki do fazy bi
   step(); // wznowienie
   assert.equal(tracker.isStanding(), false);
   engine.filteredTrend(); // tik odświeżania (co 1 s) — zerowanie przy wyjściu
-  // brak przecieku: kierunek czysty, nie „falling" z fazy regeneracji
-  assert.equal(engine.filteredTrend(), "stable");
+  // brak przecieku: nie „falling" z fazy regeneracji; od 1.0.21 ruszenie
+  // zakłada wzrost — kierunek od razu, GMCP prostuje w razie potrzeby
+  assert.equal(engine.filteredTrend(), "rising");
   for (let i = 0; i < 20; i++) {
     clock.advance(2_000);
     engine.noteMapMove();
@@ -503,4 +506,126 @@ test("wznowienie 1.0.20: wolne tempo 60 s na poziom daje kierunek po 1 przejści
   clock.advance(60_000);
   engine.setLevel(4);
   assert.equal(engine.filteredTrend(), "rising");
+});
+
+
+// Kierunek po wznowieniu (1.0.21): wyjście z postoju zakłada wzrost —
+// ruszenie = zmęczenie. Składowe wektora ruchu (średnia poziomów/
+// lokację z sesji, tempo kroku z zapisu co 60 s) przeżywają postój;
+// zamrożony był wyłącznie kierunek: filtr bez impulsu GMCP daje
+// "stable", a predykcja na "stable" zwraca "none". Założenie pokazuje
+// kierunek od razu po wznowieniu; pierwszy odczyt GMCP prostuje —
+// spadek regeneracji tuż po starcie wygrywa z założeniem pomiarem.
+// Sufit 9/9 zamyka założenie (wzrost niemożliwy), dno 0/9 = stabilny.
+test("wznowienie 1.0.21: kierunek w górę od razu po wznowieniu, przed pierwszym GMCP", () => {
+  const { clock, tracker, engine } = setupResume();
+  engine.setLevel(4);
+  const step = () => {
+    clock.advance(670);
+    engine.noteMapMove();
+    tracker.noteMove();
+  };
+  for (let i = 0; i < 10; i++) step();
+  clock.advance(30_000); // wejście w postój
+  engine.filteredTrend(); // tik — kotwica początku postoju
+  clock.advance(30_000);
+  engine.setLevel(3); // spadek w postoju (regeneracja)
+  clock.advance(20_000); // postój łącznie ~80 s
+  step();
+  step(); // wznowienie zmierzonym odstępem
+  assert.equal(tracker.isStanding(), false);
+  engine.filteredTrend(); // tik — wyjście: zerowanie stawki + założenie wzrostu
+  // 40 s biegu bez zdarzenia GMCP — w biegu GMCP przychodzi niemal
+  // wyłącznie przy zmianach poziomu; kroki co 2 s utrzymują tryb biegu
+  for (let i = 0; i < 20; i++) {
+    clock.advance(2_000);
+    engine.noteMapMove();
+    tracker.noteMove();
+  }
+  assert.equal(engine.filteredTrend(), "rising"); // założenie, nie pomiar
+});
+
+test("wznowienie 1.0.21: pierwszy spadek GMCP prostuje założenie do spadku", () => {
+  const { clock, tracker, engine } = setupResume();
+  engine.setLevel(4);
+  const step = () => {
+    clock.advance(670);
+    engine.noteMapMove();
+    tracker.noteMove();
+  };
+  for (let i = 0; i < 10; i++) step();
+  clock.advance(30_000); // postój
+  engine.filteredTrend(); // tik — kotwica postoju
+  clock.advance(30_000);
+  engine.setLevel(3); // spadek w postoju
+  clock.advance(20_000);
+  step();
+  step(); // wznowienie
+  assert.equal(tracker.isStanding(), false);
+  engine.filteredTrend(); // tik — wyjście: założenie wzrostu
+  for (let i = 0; i < 10; i++) {
+    clock.advance(2_000);
+    engine.noteMapMove();
+    tracker.noteMove();
+  }
+  engine.setLevel(2); // regeneracja jeszcze dobiega — GMCP prostuje
+  assert.equal(engine.filteredTrend(), "falling");
+  for (let i = 0; i < 10; i++) {
+    clock.advance(2_000);
+    engine.noteMapMove();
+    tracker.noteMove();
+  }
+  engine.filteredTrend(); // bez nowego impulsu kierunek mierzony, nie założony
+});
+
+test("wznowienie 1.0.21: pierwszy wzrost GMCP potwierdza kierunek", () => {
+  const { clock, tracker, engine } = setupResume();
+  engine.setLevel(4);
+  const step = () => {
+    clock.advance(670);
+    engine.noteMapMove();
+    tracker.noteMove();
+  };
+  for (let i = 0; i < 10; i++) step();
+  clock.advance(30_000); // postój
+  engine.filteredTrend(); // tik — kotwica postoju
+  clock.advance(30_000);
+  engine.setLevel(3); // spadek w postoju
+  clock.advance(20_000);
+  step();
+  step(); // wznowienie
+  assert.equal(tracker.isStanding(), false);
+  engine.filteredTrend(); // tik — wyjście
+  for (let i = 0; i < 10; i++) {
+    clock.advance(2_000);
+    engine.noteMapMove();
+    tracker.noteMove();
+  }
+  engine.setLevel(4); // pierwszy wzrost po wznowieniu — pomiar zgadza się z założeniem
+  assert.equal(engine.filteredTrend(), "rising");
+});
+
+test("wznowienie 1.0.21: sufit 9/9 zamyka założenie — bez kierunku", () => {
+  const { clock, tracker, engine } = setupResume();
+  engine.setLevel(9);
+  const step = () => {
+    clock.advance(670);
+    engine.noteMapMove();
+    tracker.noteMove();
+  };
+  for (let i = 0; i < 10; i++) step();
+  clock.advance(30_000); // postój
+  engine.filteredTrend(); // tik — kotwica postoju
+  clock.advance(30_000);
+  clock.advance(20_000); // postój łącznie ~80 s — z 9/9 jedyny możliwy kierunek to spadek
+  step();
+  step(); // wznowienie
+  assert.equal(tracker.isStanding(), false);
+  engine.filteredTrend(); // tik — wyjście
+  for (let i = 0; i < 10; i++) {
+    clock.advance(2_000);
+    engine.noteMapMove();
+    tracker.noteMove();
+  }
+  assert.equal(engine.filteredTrend(), "stable"); // sufit: założenie zamknięte
 });

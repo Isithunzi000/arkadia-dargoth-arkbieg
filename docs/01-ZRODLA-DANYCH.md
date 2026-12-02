@@ -179,10 +179,17 @@ dla trybu predykcji, kierunku oraz widoczności tempa. Reguły:
   wyjściu, wcześniej tylko po postoju dłuższym niż 10 s): ujemna
   stawka z fazy regeneracji nie przecieka do fazy biegu (koniec
   fałszywego „w pełni wypoczęty za X" w pierwszych sekundach biegu
-  i końca wektora w złą stronę po krótkim postoju); kierunek „—"
-  do pierwszego odczytu GMCP, potem jak w ruchu. Spadek w ruchu
-  pozostaje pokazywany po potwierdzeniu GMCP (regeneracja może
-  przewyższać przyrost z chodu).
+  i końca wektora w złą stronę po krótkim postoju). Od 1.0.21 wyjście
+  zakłada dodatkowo wzrost — ruszenie = zmęczenie: kierunek ▲ i
+  predykcja pojawiają się od razu po wznowieniu, zanim filtr dostanie
+  pierwszy impuls GMCP (składowe wektora ruchu — średnia poziomów/
+  lokację z sesji i tempo kroku z zapisu co 60 s — i tak przeżywają
+  postój, a zamrożony był wyłącznie kierunek). Założenie zdejmuje
+  wyłącznie decydujący pomiar: pierwszy odczyt GMCP prostuje kierunek
+  w obie strony (spadek regeneracji dobiegającej tuż po starcie
+  wygrywa z założeniem), sufit 9/9 zamyka założenie, dno 0/9 = stabilny.
+  Spadek w ruchu pozostaje pokazywany po potwierdzeniu GMCP
+  (regeneracja może przewyższać przyrost z chodu).
 - Predykcja przestaje dryfować w górę w momencie detekcji; bez
   zmierzonego tempa regeneracji pokazuje jawny napis
   „regeneracja (brak pomiaru)" zamiast pustki.
