@@ -256,13 +256,24 @@ Dwa odczyty o różnych zadaniach:
   gdzie najnowszy to odstęp cząstkowy od ostatniego ruchu — rośnie co
   sekundę, więc przyspieszanie i zwalnianie widać na żywo; ponad 15 s
   bez ruchu = brak tempa. Tylko świeży pomiar z sesji (bez zapasu —
-  wyświetlane liczby są zmierzone, nie przenoszone). Od 1.0.12
-  stanie ma priorytet: gdy odstęp cząstkowy przekroczy 2× średnią
-  pełnych odstępów, pokazywany jest czysty czas od ostatniego kroku
-  (rosnący 1:1) — stanie widać natychmiast, bez rozmycia starym
-  tempem biegu.
+  wyświetlane liczby są zmierzone, nie przenoszone). Od 1.0.13
+  stanie ma priorytet: próg z mediana okna 45 s zaciśniętą do
+  [1,2 s, 2,5 s] (odporny na wyhamowanie końcówki biegu — wcześniejsza
+  średnia z 2 ostatnich odstępów pęczniała do 4+ s), a w biegu działa
+  EMA (alfa 0,35) z odstępem cząstkowym jako najświeższą próbką —
+  przyspieszanie i zwalnianie widać na żywo, jitter wklejek wygładzony.
 - **Mediana** (zakładka Statystyki): spokojny odczyt z okna 45 s z
   liczbą pomiarów — do kalibracji i wiarygodnego odczytu.
+
+## Kierunek z filtra alfa-beta (od 1.0.13)
+
+Kierunek w UI i sygnatura prognozy z filtra alfa-beta (alfa 0.8,
+beta 0.4 — Kalman-lite: stan = poziom + szybkość, korekta przy każdym
+GMCP, dryf między zdarzeniami): reakcja po 1 przejściu zamiast
+wypełniania okna, mniejsze drgania niż reguła pierwszy/ostatni.
+Próg stabilności: wolniej niż 1 poziom na 45 s = stabilny. Dno i sufit
+skali stabilne jak dotychczas. Zmierzone stałe (okna 45/60 s, AUTO_K)
+zostają autorytetem pomiaru — filtr karmi wyłącznie kierunek.
 
 Kierunek zmęczenia na dnie (0) i suficie (9) skali liczony jako stabilny
 — wskaźnik znika przy pełnym wypoczęciu z włączoną opcją ukrywania.
