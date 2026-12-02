@@ -94,9 +94,10 @@ Analiza 576 sesji (ruch.tsv + surowe logi):
   współczynnika zakotwicza od nowa), więc odliczanie do ekstremu tyka
   co sekundę; autorytet poziomu pozostaje GMCP (ekstrapolacja w czasie,
   nie nowe źródło danych). Od 1.0.14 tryb (ruch/postój) bierze się
-  z detektora postoju trackera tempa (próg z mediany okna, zacisk
-  [1,2; 2,5] s — decyzja poniżej), nie z histerezy ruchu: reakcja
-  na postój w całym UI ≤ 2,5 s zamiast 20 s. W trybie stacjonarnym
+  z detektora postoju trackera tempa (próg 1,2 s albo 2 × mediana,
+  bez limitu z góry — decyzja poniżej; od 1.0.15), nie z histerezy
+  ruchu: reakcja na postój w całym UI rzędu 1,5 s po biegu zamiast
+  20 s. W trybie stacjonarnym
   ticki są impulsowe (rundy walki) — pomiar w oknie czasowym.
   Kierunek od 1.0.13 liczy filtr alfa-beta; od 1.0.14 postój
   (poziom 1–8) oznacza regenerację od razu, bez czekania na pierwszy
@@ -113,6 +114,11 @@ Analiza 576 sesji (ruch.tsv + surowe logi):
     semantycznie postojami.
   - *Jedyne okno pomiaru zmian w bezruchu (od 1.0.14):* **auto**
     (lub 30–120 s, krok 5 s; podłoga auto 45 s, sufit 120 s).
+    Uczciwie: przy realnych tempach biegu 4 × mediana daje 2–4 s,
+    więc podłoga 45 s wygrywa zawsze — „auto" jest w praktyce stałym
+    oknem 45 s, adaptacja zachodziłaby dopiero przy tempach powyżej
+    ~11 s/krok (poza zasięgiem ruchu). Zachowanie bez widocznego
+    defektu, więc UI zostaje bez zmian.
     Karmi zarówno pomiar narastania, jak i regeneracji — wcześniejsze
     dwa osobne okna (45 s / 60 s) scalono, bo różnica nie wynosiła
     się z pomiarów. Mediana interwału między tickami przyrostu w
@@ -139,18 +145,29 @@ Wzór:
   horyzoncie 120 s; brak takiej pary → podłoga (zachowanie jak przy
   braku danych).
 
-## Jedna definicja postoju (decyzja 2026-12-02, wydanie 1.0.14)
+## Jedna definicja postoju (decyzja 2026-12-02, wydanie 1.0.14; próg i stan ulepszone w 1.0.15)
 
 Testy LIVE 1.0.13 wykazały rozjazd definicji „stoję": tempo wykrywało
 postój w ≤ 2,5 s (detektor z mediany okna), a kierunek i predykcja
 wisiały na zastałym stanie z biegu przez 20–35 s (histereza ruchu
 20 s + filtr alfa-beta zasilany wyłącznie zdarzeniami GMCP, z których
 pierwszy spadek przychodzi ~10 s po stopie). Decyzja: `PaceTracker`
-wystawia jawny stan postoju (ten sam próg co detektor M1, bez górnej
-granicy — postój dłuższy niż 15 s to nadal postój, tylko tempo
-bieżące wygasło) i stan ten jest jedynym źródłem prawdy dla trybu
-predykcji, kierunku oraz widoczności chipa. Reguły:
+wystawia jawny stan postoju i stan ten jest jedynym źródłem prawdy
+dla trybu predykcji, kierunku oraz widoczności tempa. Reguły:
 
+- **Próg (od 1.0.15):** 1,2 s albo 2 × mediana odstępów z okna 45 s —
+  co dłuższe, **bez limitu z góry**. Górne cięcie z 1.0.14 (2,5 s)
+  psuło wolne chodzenie: krok co 2–3 s przekraczał próg i plugin
+  uznawał chód za postój. Bez sufitu próg to zawsze 2 × własny krok,
+  więc równy chód nigdy nie zostaje uznany za postój; reakcja po
+  biegu ~1,4 s, po chodzie 3 s — po 6 s (uczciwa cena poprawności).
+- **Wejście zegarowe, wyjście zmierzone (od 1.0.15):** stan wchodzi,
+  gdy zegar od ostatniego kroku przekroczy próg; wychodzi dopiero,
+  gdy zakończy się odstęp poniżej 0,75 × próg — pojedynczy krok
+  przesunięcia w trakcie stania (grabienie, czytanie tabliczki) nie
+  kończy postoju. Koszt: po szczerym wznowieniu tempo wraca po
+  2 krokach, nie po 1 (pierwszy odstęp zawiera czas stania i tak
+  jest pomijany w EMA).
 - Postój + poziom 1–8 → kierunek ▼ (regeneracja, zmierzona ~10 s/
   poziom) od razu po detekcji; wyjątek: poziom wyższy niż na wejściu
   w postój → ▲ (narastanie w bezruchu), nigdy spadek wbrew GMCP.
@@ -158,8 +175,8 @@ predykcji, kierunku oraz widoczności chipa. Reguły:
 - Predykcja przestaje dryfować w górę w momencie detekcji; bez
   zmierzonego tempa regeneracji pokazuje jawny napis
   „regeneracja (brak pomiaru)" zamiast pustki.
-- Po > 15 s postoju tempo bieżące wygasa — w chipie segment pokazuje
-  „—" zamiast znikać bez słowa.
+- Tempo bieżące gaśnie w chipie od wejścia w postój (jawne „—");
+  limit 15 s zostaje jako niedosiężna gałąź zabezpieczająca.
 - Histereza ruchu 20 s i limit próbek tempa (60) stały się stałymi
   wewnętrznymi; z zakładki ustawień wypadły razem z jednym z dwóch
   okien pomiaru bezruchu (został jeden rząd „Pomiar zmian w
@@ -279,18 +296,24 @@ mediana zapisana per postać (magazyn klienta, klucz „pace").
 
 Dwa odczyty o różnych zadaniach:
 
-- **Bieżące** (stopka i płytka): średnia z ostatnich 3 odstępów,
-  gdzie najnowszy to odstęp cząstkowy od ostatniego ruchu — rośnie co
-  sekundę, więc przyspieszanie i zwalnianie widać na żywo; ponad 15 s
-  bez ruchu = brak tempa. Tylko świeży pomiar z sesji (bez zapasu —
-  wyświetlane liczby są zmierzone, nie przenoszone). Od 1.0.13
-  stanie ma priorytet: próg z mediana okna 45 s zaciśniętą do
-  [1,2 s, 2,5 s] (odporny na wyhamowanie końcówki biegu — wcześniejsza
-  średnia z 2 ostatnich odstępów pęczniała do 4+ s), a w biegu działa
-  EMA (alfa 0,35) z odstępem cząstkowym jako najświeższą próbką —
-  przyspieszanie i zwalnianie widać na żywo, jitter wklejek wygładzony.
+- **Bieżące** (stopka i płytka): w biegu EMA (alfa 0,35) z odstępem
+  cząstkowym jako najświeższą próbką — przyspieszanie i zwalnianie
+  widać na żywo, jitter wklejek wygładzony; w postoju brak tempa
+  (jawne „—") od momentu detekcji — postój nie ma „tempa na krok",
+  a odliczanie sekund na krok pokazywane przed 1.0.15 czytało się
+  jak usterka. Tylko świeży pomiar z sesji (bez zapasu —
+  wyświetlane liczby są zmierzone, nie przenoszone). Odstępy
+  zakwalifikowane jako postój nie aktualizują EMA — po wznowieniu
+  biegu tempo pokazuje poziom sprzed postoju i zbiega do
+  rzeczywistego w 1–2 krokach (przed 1.0.15 pojedynczy długi postój
+  zniekształcał odczyt przez ~6–7 kroków). Pierwszy odstęp sesji
+  ziarnkuje EMA zawsze — bez oszacowania tempa każdy odstęp jest
+  najlepszą dostępną próbką.
 - **Mediana** (zakładka Statystyki): spokojny odczyt z okna 45 s z
-  liczbą pomiarów — do kalibracji i wiarygodnego odczytu.
+  liczbą pomiarów — do kalibracji i wiarygodnego odczytu. Odstępy
+  postoju (powyżej 2 × mediany surowej) odpadają z mediany i liczby
+  próbek — bez tego częste zatrzymywanie unosiłoby medianę i
+  luzowałoby próg postoju.
 
 ## Kierunek z filtra alfa-beta (od 1.0.13)
 

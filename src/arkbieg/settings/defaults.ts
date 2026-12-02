@@ -8,7 +8,7 @@ export interface ArkBiegSettings {
   warningLevel: number;
   /** okno pomiaru zmian w bezruchu: narastanie i regeneracja ("auto" = automatyczne) */
   restMs: AveragingWindow;
-  /** ukryj chip przy poziomach 0–2 bez ruchu */
+  /** ukryj chip na poziomie 0 (w pełni wypoczęty) */
   hideChipAtRest: boolean;
 }
 

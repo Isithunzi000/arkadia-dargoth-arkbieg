@@ -175,7 +175,7 @@ async function setup(startMs = 0, opts: { legacyTooltip?: boolean } = {}) {
 test("integracja: metadane pluginu", async () => {
   const { info } = await setup();
   assert.equal(info.name, "ArkBieg");
-  assert.equal(info.version, "1.0.14");
+  assert.equal(info.version, "1.0.15");
 });
 
 test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
@@ -234,14 +234,14 @@ test("integracja: wpis w menu klienta", async () => {
   assert.ok(menuEntries.includes("ArkBieg"));
 });
 
-test("integracja: domyslny rozmiar okna miesci ustawienia bez przewijania", async () => {
+test("integracja: domyslny rozmiar okna dopasowany do zawartosci obu zakladek", async () => {
   const { popup } = await setup();
   const w = popup.cfg?.initialWidth;
   const h = popup.cfg?.initialHeight;
   assert.equal(typeof w, "number");
   assert.equal(typeof h, "number");
   assert.ok((w as number) >= 440 && (w as number) <= 640); // szerokie na legende i opisy
-  assert.ok((h as number) >= 480 && (h as number) <= 760); // pelna zakladka ustawien
+  assert.equal(h, 450); // wysokosc pod zawartosc po redukcji ustawien (1.0.15)
 });
 
 test("integracja: destroy zdejmuje nasluchy, triggery i aliasy", async () => {

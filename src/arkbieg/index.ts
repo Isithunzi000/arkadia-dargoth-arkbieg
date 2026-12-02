@@ -276,7 +276,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     id: "arkbieg",
     title: "ArkBieg",
     initialWidth: 480,
-    initialHeight: 600,
+    initialHeight: 450,
     createContent: () => windowView.element,
   });
   const aliasId = api.aliases.register(/^\/arkbieg$/, () => {
