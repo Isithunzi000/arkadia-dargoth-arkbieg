@@ -429,6 +429,9 @@ test("narastanie: puste okno bez zapisanego pomiaru = brak pomiaru", () => {
 // wznowieniu pojawiał się dopiero po kilku wzrostach albo wcale; a
 // krótki postój (poniżej dawnego progu 10 s) nie zerował filtra —
 // ujemna stawka z regeneracji przeciekała do fazy biegu.
+// Od 1.0.21 wyjście zakłada wzrost, więc asercje „kierunek czysty do
+// GMCP" z tego i starszych bloków zastąpiono zachowaniem „zakładany
+// wzrost" (blok 1.0.21 niżej); zerowanie stawki i limit dt zostają.
 const setupResume = () => {
   const clock = new ManualClock(0);
   const tracker = new PaceTracker(() => clock.now());
