@@ -175,7 +175,7 @@ async function setup(startMs = 0, opts: { legacyTooltip?: boolean } = {}) {
 test("integracja: metadane pluginu", async () => {
   const { info } = await setup();
   assert.equal(info.name, "ArkBieg");
-  assert.equal(info.version, "1.0.16");
+  assert.equal(info.version, "1.0.17");
 });
 
 test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
@@ -186,30 +186,27 @@ test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
 
 test("integracja: pelny scenariusz sesji - ruch, tempo, wzrost, blokada", async () => {
   const { api, footer, clock, widget, popup } = await setup();
-  const room = (x: number) => ({ map: { x, y: 0, z: 0 } });
-  // kroki potwierdzane zmiana lokacji — tempo z odstepow mapMove;
+  // kroki zglaszane przez mapMove — tempo z odstepow mapMove;
   // 0.7 s/krok jak w pomiarach z logow (detektor postoju nie reaguje)
-  const step = (x: number) => {
+  const step = () => {
     (api as any).events.emit("mapMove", {});
-    (api as any).events.emit("gmcp.room.info", room(x));
     clock.advance(700);
   };
-  for (let i = 1; i <= 7; i++) step(i);
+  for (let i = 1; i <= 7; i++) step();
   (api as any).events.emit("gmcp.char.state", { fatigue: 4 }); // 1 poziom / 7 krokow
-  for (let i = 8; i <= 14; i++) step(i);
+  for (let i = 8; i <= 14; i++) step();
   (api as any).events.emit("gmcp.char.state", { fatigue: 5 });
   const val = footer.element?.querySelector(".chip__val");
   assert.ok(val?.textContent?.startsWith("(5/9)"));
   const predChip = footer.element?.querySelector(".arkbieg-chip__pred");
   assert.ok(predChip?.textContent?.includes("za ~")); // slowna predykcja
-  // zablokowany ruch: proba bez zmiany lokacji
-  (api as any).events.emit("mapMove", {});
-  (api as any).events.emit("gmcp.room.info", room(14)); // ta sama lokacja
   const winEl = (popup.cfg as any).createContent() as HTMLElement;
+  // licznik zablokowanych prob wycofany w 1.0.17: zrodlo bez pelnego
+  // pokrycia terenow zglaszalo zawyzone wartosci - zostaje blokad 9/9
   const row = Array.from(winEl.querySelectorAll(".arkbieg-stat")).find((r) =>
     (r.textContent ?? "").includes("Zablokowane próby ruchu"),
   );
-  assert.ok((row?.textContent ?? "").includes("1"));
+  assert.equal(row, undefined);
   // widżet ma historię segmentów
   assert.ok((widget.element?.textContent ?? "").length > 0);
 });
@@ -248,7 +245,7 @@ test("integracja: destroy zdejmuje nasluchy, triggery i aliasy", async () => {
   const { api } = await setup();
   assert.equal((api as any).events.listenerCount("gmcp.char.state"), 1);
   assert.equal((api as any).events.listenerCount("mapMove"), 1);
-  assert.equal((api as any).events.listenerCount("gmcp.room.info"), 1);
+  assert.equal((api as any).events.listenerCount("gmcp.room.info"), 0); // brak subskrypcji od 1.0.17
   assert.ok((api as any).triggers.count() >= 2);
   destroy();
   assert.equal((api as any).events.listenerCount("gmcp.char.state"), 0);

@@ -9,12 +9,10 @@ import type { Clock } from "./core/clock.js";
 import { systemClock } from "./core/clock.js";
 import { FatigueEngine } from "./core/engine.js";
 import { PaceTracker } from "./core/pace.js";
-import { BlockTracker } from "./core/blocks.js";
 import { predict, type Prediction } from "./core/prediction.js";
 import { LivePredictor } from "./core/livePrediction.js";
 import { createGmcpCharStateAdapter } from "./adapters/gmcpCharState.js";
 import { createMapMoveAdapter } from "./adapters/mapMove.js";
-import { createRoomInfoAdapter } from "./adapters/roomInfo.js";
 import { createTextSignalsAdapter, type TextTriggers } from "./adapters/textSignals.js";
 import { createCharacterAdapter } from "./adapters/character.js";
 import { SettingsStore } from "./settings/store.js";
@@ -52,7 +50,6 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     restMs: () => settings.restMs,
     standing: () => tracker.isStanding(),
   });
-  const blockTracker = new BlockTracker(() => clock.now());
   const livePredict = new LivePredictor();
   let savedPace = store.loadPace();
   let lastPaceSaveMs = clock.now();
@@ -149,17 +146,6 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     while (history.length > 0 && history[0].t < cutoff) history.shift();
   }
 
-  // Licznik blokad z rozliczania gmcp.room.info przenoszony do
-  // statystyk silnika (jedno źródło wartości dla zakładki statystyk).
-  let syncedBlocked = 0;
-  function syncBlocked(): void {
-    const n = blockTracker.blockedCount();
-    while (syncedBlocked < n) {
-      engine.noteBlockedMove();
-      syncedBlocked++;
-    }
-  }
-
   function maybeSavePace(force = false): void {
     const now = clock.now();
     if (!force && now - lastPaceSaveMs < PACE_SAVE_INTERVAL_MS) return;
@@ -225,14 +211,6 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     noteMove: () => {
       engine.noteMapMove();
       tracker.noteMove();
-      blockTracker.noteMoveAttempt();
-      refresh();
-    },
-  });
-  const unsubRoomInfo = createRoomInfoAdapter(api.events, {
-    noteRoomInfo: (info) => {
-      blockTracker.noteRoomInfo(info);
-      syncBlocked();
       refresh();
     },
   });
@@ -244,7 +222,6 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
   const unsubCharacter = createCharacterAdapter(api.character, () => {
     engine.reset();
     tracker.reset();
-    blockTracker.reset();
     livePredict.reset();
     history.length = 0;
     refresh();
@@ -261,8 +238,6 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
   // odświeżanie co sekundę: statystyki, zapis tempa, odświeżenie
   // wyświetlania (liczby szacunków zmieniają się tylko ze współczynnikami)
   const interval = setInterval(() => {
-    blockTracker.settle(); // rozliczenie prób bez odpowiedzi gmcp.room.info
-    syncBlocked();
     maybeSavePace();
     refresh();
   }, 1000);
@@ -294,7 +269,6 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     clearInterval(interval);
     unsubGmcp();
     unsubMapMove();
-    unsubRoomInfo();
     unsubText();
     unsubCharacter();
     api.aliases.remove(aliasId);

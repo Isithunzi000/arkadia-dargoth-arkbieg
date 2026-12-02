@@ -21,7 +21,6 @@ const FILTER_RESET_AFTER_STAND_MS = 10_000;
 
 export interface EngineStats {
   moves: number;
-  blockedMoves: number;
   levelChanges: number;
   maxLevel: number;
   blocks9: number;
@@ -77,7 +76,6 @@ export class FatigueEngine {
   private blocks9 = 0;
   private fullRecoveries = 0;
   private moves = 0;
-  private blockedMoves = 0;
   private movesSinceSet = 0;
 
   private timeOnLevelMs: number[] = new Array(10).fill(0);
@@ -189,11 +187,6 @@ export class FatigueEngine {
     this.lastMoveMs = this.clock.now();
   }
 
-  noteBlockedMove(): void {
-    this.settle();
-    this.blockedMoves++;
-  }
-
   workMode(): WorkMode {
     this.settle();
     if (this.lastMoveMs === null) return "stationary";
@@ -295,7 +288,6 @@ export class FatigueEngine {
     this.settle();
     return {
       moves: this.moves,
-      blockedMoves: this.blockedMoves,
       levelChanges: this.levelChanges,
       maxLevel: this.maxLevel,
       blocks9: this.blocks9,
@@ -319,7 +311,6 @@ export class FatigueEngine {
     this.blocks9 = 0;
     this.fullRecoveries = 0;
     this.moves = 0;
-    this.blockedMoves = 0;
     this.movesSinceSet = 0;
     this.timeOnLevelMs = new Array(10).fill(0);
     this.motionMs = 0;

@@ -226,12 +226,14 @@ test("postoj: isStanding trzyma sie takze po 15 s bez ruchu (nie wraca do biegu)
   assert.equal(p.isStanding(), true);
 });
 
-test("postoj: isStanding false bez zadnych ruchow (swieza sesja)", () => {
+test("postoj: swieza sesja bez ruchow = postoj od startu sesji (po 2.5 s)", () => {
   const clock = new ManualClock(0);
   const p = new PaceTracker(() => clock.now());
-  clock.advance(60_000);
-  assert.equal(p.isStanding(), false);
-  assert.equal(p.hasSamples(), false);
+  clock.advance(2_000);
+  assert.equal(p.isStanding(), false); // ponizej progu 2.5 s
+  clock.advance(600); // 2.6 s od startu sesji - ponad próg
+  assert.equal(p.isStanding(), true); // postój bez wymogu pierwszych kroków
+  assert.equal(p.hasSamples(), false); // brak probek - jawny stan "—"
 });
 
 test("postoj: hasSamples true po pierwszej parze ruchow", () => {
@@ -282,4 +284,25 @@ test("tempo: odstep-postoj nie wchodzi do mediany okna ani liczby probek", () =>
   const stats = p.windowStats();
   assert.equal(stats?.medianSeconds, 0.7);
   assert.equal(stats?.samples, 5); // tylko odstepy biegu
+});
+
+test("tempo biezace: pierwszy odstep ponad 15 s nie ziarnkuje EMA (czysty start po zalogowaniu)", () => {
+  const clock = new ManualClock(0);
+  const p = new PaceTracker(() => clock.now());
+  p.noteMove(); // zdarzenie po zalogowaniu
+  clock.advance(60_000);
+  p.noteMove(); // para zdarzen bez realnego biegu - odstep liczony w minutach
+  clock.advance(300);
+  assert.equal(p.currentSeconds(), null); // zero falszywej predkosci po relogu
+});
+
+test("tempo biezace: pierwszy odstep w normie ziarnkuje EMA", () => {
+  const clock = new ManualClock(0);
+  const p = new PaceTracker(() => clock.now());
+  p.noteMove();
+  clock.advance(700);
+  p.noteMove();
+  clock.advance(300);
+  const v = p.currentSeconds();
+  assert.ok(v !== null && Math.abs(v - 0.56) < 1e-9, `oczekiwano 0.56 s/krok, jest ${v}`);
 });

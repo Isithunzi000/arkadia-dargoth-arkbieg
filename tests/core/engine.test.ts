@@ -78,7 +78,6 @@ test("statystyki: liczniki sesji", () => {
   engine.setLevel(4);
   engine.noteMapMove();
   engine.noteMapMove();
-  engine.noteBlockedMove();
   clock.advance(5_000);
   engine.setLevel(7);
   engine.setLevel(9);
@@ -88,7 +87,6 @@ test("statystyki: liczniki sesji", () => {
   engine.setLevel(0);
   const s = engine.stats();
   assert.equal(s.moves, 2);
-  assert.equal(s.blockedMoves, 1);
   assert.equal(s.levelChanges, 5);
   assert.equal(s.maxLevel, 9);
   assert.equal(s.blocks9, 2);

@@ -7,6 +7,10 @@ const DEFAULT_WINDOW_MS = 45_000;
 const DEFAULT_MAX_SAMPLES = 60;
 // Powyżej tego czasu od ostatniego ruchu tempo bieżące gaśnie.
 const CURRENT_STALE_MS = 15_000;
+// Ziarnkowanie EMA odstępami powyżej tej granicy wycofane: para
+// zdarzeń po zalogowaniu ma odstępy liczone często w minutach
+// i dawała fałszywą prędkość przez kilka sekund po relogu.
+const FIRST_GAP_MAX_MS = CURRENT_STALE_MS;
 // Wyjście z postoju wymaga zmierzonego odstępu poniżej tej części
 // progu wejścia — pojedynczy krok przesunięcia w trakcie stania
 // (grabienie, czytanie) nie kończy postoju.
@@ -33,11 +37,16 @@ export class PaceTracker {
   // Stan postoju klikany zegarem, wychodzony zmierzonym krokiem —
   // patrz isStanding/noteMove.
   private standingState = false;
+  // Sesja bez kroków: zegar postoju kotwiczony na starcie sesji
+  // (relog bez ruchu = postój wykrywalny od progu).
+  private sessionStartMs: number;
 
   constructor(
     private readonly nowFn: () => number,
     private readonly opts: { windowMs?: number; maxSamples?: number } = {},
-  ) {}
+  ) {
+    this.sessionStartMs = this.nowFn();
+  }
 
   private windowMs(): number {
     return this.opts.windowMs ?? DEFAULT_WINDOW_MS;
@@ -77,14 +86,20 @@ export class PaceTracker {
     if (n >= 1) {
       const gap = now - this.stamps[n - 1];
       const th = this.standingThresholdMs();
-      // Pierwszy odstęp ziarnkuje EMA zawsze — bez oszacowania tempa
-      // każdy odstęp jest najlepszą dostępną próbką. Dalsze odstępy
+      // Ziarnkowanie wyłącznie odstępami w normie biegu: pierwszy
+      // odstęp sesji (często para zdarzeń po zalogowaniu) powyżej
+      // 15 s zostaje w pieczątkach, ale nie w EMA. Dalsze odstępy
       // powyżej progu (postój) są pomijane.
-      if (this.emaMs === null || gap <= th) {
-        this.emaMs = this.emaMs === null ? gap : 0.35 * gap + 0.65 * this.emaMs;
-        if (this.standingState && gap < th * EXIT_RATIO) {
-          this.standingState = false;
-        }
+      if (this.emaMs === null) {
+        if (gap <= FIRST_GAP_MAX_MS) this.emaMs = gap;
+      } else if (gap <= th) {
+        this.emaMs = 0.35 * gap + 0.65 * this.emaMs;
+      }
+      // Wyjście z postoju wymaga zmierzonego odstępu poniżej
+      // 0.75 x progu — warunek pociąga za sobą gap <= th, więc
+      // semantyka poza gałęzią EMA jest identyczna jak dotąd.
+      if (this.standingState && gap < th * EXIT_RATIO) {
+        this.standingState = false;
       }
     }
     this.stamps.push(now);
@@ -116,17 +131,16 @@ export class PaceTracker {
     return this.stamps.length >= 2;
   }
 
-  // Jedyne źródło prawdy o postoju. Wejście: zegar od ostatniego kroku
-  // ponad próg (1.2 s albo 2 x mediana). Wyjście: dopiero gdy zakończy
-  // się odstęp poniżej 0.75 x progu — pojedynczy krok przesunięcia
-  // (grabienie, czytanie) nie kończy postoju. Bez próbek = brak podstaw.
+  // Jedyne źródło prawdy o postoju. Wejście: zegar ponad próg
+  // (1.2 s albo 2 x mediana) od ostatniego kroku — a w sesji bez
+  // kroków od startu sesji (relog bez ruchu: postój bez wymogu
+  // pierwszych pieczątek). Wyjście: dopiero gdy zakończy się odstęp
+  // poniżej 0.75 x progu — pojedynczy krok przesunięcia (grabienie,
+  // czytanie) nie kończy postoju.
   isStanding(): boolean {
     const n = this.stamps.length;
-    if (n < 2) {
-      this.standingState = false;
-      return false;
-    }
-    const partial = this.nowFn() - this.stamps[n - 1];
+    const anchor = n >= 1 ? this.stamps[n - 1] : this.sessionStartMs;
+    const partial = this.nowFn() - anchor;
     if (!this.standingState && partial > this.standingThresholdMs()) {
       this.standingState = true;
     }
@@ -154,5 +168,6 @@ export class PaceTracker {
     this.stamps.length = 0;
     this.emaMs = null;
     this.standingState = false;
+    this.sessionStartMs = this.nowFn();
   }
 }

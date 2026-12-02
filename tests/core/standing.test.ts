@@ -213,3 +213,67 @@ test("postoj: dno skali 0/9 stojac = bez kierunku", () => {
   clock.advance(3_000);
   assert.equal(engine.filteredTrend(), "stable");
 });
+
+// Relog na 9/9 bez ruchu: postój liczony od startu sesji — kierunek,
+// regeneracja i wektor z pomiarem bez jednego kroku w sesji.
+test("postoj: 9/9 po zalogowaniu bez ruchu = spadek i regeneracja od razu", () => {
+  const clock = new ManualClock(0);
+  const tracker = new PaceTracker(() => clock.now());
+  const engine = new FatigueEngine({
+    clock,
+    histMs: 20_000,
+    restMs: 45_000,
+    standing: () => tracker.isStanding(),
+  });
+  engine.setLevel(9); // poziom ze snapshotu przy zalogowaniu
+  clock.advance(3_000); // ponad próg 2.5 s bez kroków w sesji
+  assert.equal(tracker.isStanding(), true);
+  assert.equal(engine.filteredTrend(), "falling");
+  const live = new LivePredictor();
+  const r = live.update({
+    level: engine.level,
+    trend: engine.filteredTrend(),
+    mode: "stationary",
+    levelsPerLoc: engine.motionLevelsPerLocation(),
+    secPerLoc: tracker.secondsPerLocation(),
+    riseSecPerLevel: engine.risingSecondsPerLevel(),
+    recoverySecPerLevel: engine.recoverySecondsPerLevel(),
+    nowMs: clock.now(),
+  });
+  assert.equal(r.kind, "recovery");
+  assert.equal(r.secToFull, null); // brak pomiaru - "regeneracja (brak pomiaru)"
+});
+
+test("postoj: spadki 9-8-7 bez ruchu po zalogowaniu = wektor regeneracji z pomiarem", () => {
+  const clock = new ManualClock(0);
+  const tracker = new PaceTracker(() => clock.now());
+  const engine = new FatigueEngine({
+    clock,
+    histMs: 20_000,
+    restMs: 45_000,
+    standing: () => tracker.isStanding(),
+  });
+  const live = new LivePredictor();
+  engine.setLevel(9);
+  clock.advance(3_000);
+  assert.equal(engine.filteredTrend(), "falling"); // kotwica postoju
+  clock.advance(13_000);
+  engine.setLevel(8);
+  clock.advance(10_000);
+  engine.setLevel(7);
+  const r = live.update({
+    level: engine.level,
+    trend: engine.filteredTrend(),
+    mode: "stationary",
+    levelsPerLoc: engine.motionLevelsPerLocation(),
+    secPerLoc: tracker.secondsPerLocation(),
+    riseSecPerLevel: engine.risingSecondsPerLevel(),
+    recoverySecPerLevel: engine.recoverySecondsPerLevel(),
+    nowMs: clock.now(),
+  });
+  assert.equal(r.kind, "recovery");
+  // 7 poziomów x mediana(16 s, 10 s) = 13 s - w ms; pierwszy spadek mierzony
+  // od zalogowania (16 s), nie od kotwicy postoju (13 s) - czas przed kotwicą
+  // też jest realnym czasem regeneracji na poziomie 9
+  assert.equal(r.secToFull, 91_000);
+});

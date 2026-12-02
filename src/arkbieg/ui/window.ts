@@ -370,7 +370,6 @@ export class ArkBiegWindow {
       { key: "levelChanges", label: "Zmiany poziomu", build: (s) => `${s.levelChanges}` },
       { key: "maxLevel", label: "Maksymalny poziom", build: (s) => `${s.maxLevel}/9` },
       { key: "blocks9", label: "Blokady ruchu (9/9)", build: (s) => `${s.blocks9}` },
-      { key: "blockedMoves", label: "Zablokowane próby ruchu", build: (s) => `${s.blockedMoves}` },
       { key: "fullRecoveries", label: "Pełne regeneracje", build: (s) => `${s.fullRecoveries}` },
     ];
     for (const d of defs) {
@@ -442,7 +441,6 @@ export class ArkBiegWindow {
       levelChanges: `${stats.levelChanges}`,
       maxLevel: `${stats.maxLevel}/9`,
       blocks9: `${stats.blocks9}`,
-      blockedMoves: `${stats.blockedMoves}`,
       fullRecoveries: `${stats.fullRecoveries}`,
     };
     for (const [key, val] of Object.entries(map)) {

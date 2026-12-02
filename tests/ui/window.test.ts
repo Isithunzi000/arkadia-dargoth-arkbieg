@@ -165,7 +165,6 @@ test("okno: opis wlaczania widzetu zamiast bezuzytecznego checkboxa", () => {
 
 const STATS: EngineStats = {
   moves: 142,
-  blockedMoves: 3,
   levelChanges: 18,
   maxLevel: 8,
   blocks9: 2,
@@ -184,10 +183,13 @@ test("okno: statystyki - etykiety i wartosci wyrownane do prawej", () => {
   for (const label of [
     "Czas sesji", "Pokonane lokacje", "Czas w ruchu", "Czas w bezruchu",
     "Zmiany poziomu", "Maksymalny poziom", "Blokady ruchu (9/9)",
-    "Zablokowane próby ruchu", "Pełne regeneracje",
+    "Pełne regeneracje",
   ]) {
     assert.ok(html.includes(label), `brak: ${label}`);
   }
+  // licznik wycofany w 1.0.17: zrodlo (gmcp.room.info) bez pelnego
+  // pokrycia terenow zglaszalo zawyzone wartosci
+  assert.ok(!html.includes("Zablokowane próby ruchu"));
   assert.ok(html.includes("142"));
   assert.ok(html.includes("12:34")); // 754000 ms
   const vals = Array.from(win.element.querySelectorAll(".arkbieg-stat__val"));
