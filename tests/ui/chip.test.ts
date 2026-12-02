@@ -2,6 +2,7 @@ import "./dom.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ChipView } from "../../src/arkbieg/ui/chip.js";
+import { formatPaceSeconds } from "../../src/arkbieg/ui/format.js";
 import type { Prediction } from "../../src/arkbieg/core/prediction.js";
 
 const RISE_MOTION: Prediction = { kind: "rise-motion", locToBlock: 20, secToBlock: 70_000 };
@@ -163,4 +164,39 @@ test("chip: klik otwiera okno ustawien", () => {
   });
   view.element.click();
   assert.equal(opened, 1);
+});
+
+test("chip: tempo biezace miedzy licznikiem a prognoza, bez opisu", () => {
+  const view = new ChipView(() => undefined);
+  view.update({
+    level: 7, trend: "rising", mode: "motion",
+    prediction: RISE_MOTION, warningLevel: 6, hideChipAtRest: true,
+    paceSeconds: 1.8,
+  });
+  const val = view.element.querySelector(".chip__val");
+  assert.equal(
+    val?.textContent,
+    "(7/9) · 1,8 s/krok · za ~20 lokacji ~70 s: całkowicie wycieńczony",
+  );
+});
+
+test("chip: brak tempa - segment pominiety", () => {
+  const view = new ChipView(() => undefined);
+  view.update({
+    level: 7, trend: "rising", mode: "motion",
+    prediction: RISE_MOTION, warningLevel: 6, hideChipAtRest: true,
+    paceSeconds: null,
+  });
+  const val = view.element.querySelector(".chip__val");
+  assert.equal(
+    val?.textContent,
+    "(7/9) · za ~20 lokacji ~70 s: całkowicie wycieńczony",
+  );
+});
+
+test("tempo: format z przecinkiem, jedno miejsce po przecinku", () => {
+  assert.equal(formatPaceSeconds(1.8), "1,8 s/krok");
+  assert.equal(formatPaceSeconds(12.44), "12,4 s/krok");
+  assert.equal(formatPaceSeconds(3.06), "3,1 s/krok");
+  assert.equal(formatPaceSeconds(9.94), "9,9 s/krok");
 });

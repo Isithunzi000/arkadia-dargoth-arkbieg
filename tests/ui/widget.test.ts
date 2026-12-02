@@ -121,3 +121,23 @@ test("widzet: segment bez danych - tor z gestej mgly, bez koloru skali", () => {
   assert.equal(first.style.background, "var(--popup-text)"); // tor, nie kolor skali
   assert.equal(first.style.opacity, "0.15");
 });
+
+test("widzet: stopka z tempem biezacym pod wykresem", () => {
+  const w = new WidgetView();
+  w.update(
+    { level: 7, trend: "rising", prediction: RISE_MOTION, history: [], paceSeconds: 1.8 },
+    NOW,
+  );
+  const foot = w.element.querySelector(".arkbieg-widget__foot");
+  assert.equal(foot?.textContent, "Tempo: 1,8 s/krok");
+});
+
+test("widzet: brak pomiarow - jawny komunikat w stopce", () => {
+  const w = new WidgetView();
+  w.update(
+    { level: 7, trend: "rising", prediction: RISE_MOTION, history: [], paceSeconds: null },
+    NOW,
+  );
+  const foot = w.element.querySelector(".arkbieg-widget__foot");
+  assert.equal(foot?.textContent, "Tempo: brak pomiarów");
+});

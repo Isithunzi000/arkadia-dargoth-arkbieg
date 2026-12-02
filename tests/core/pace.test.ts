@@ -69,3 +69,47 @@ test("tempo: reset czysci zgromadzone ruchy", () => {
   p.reset();
   assert.equal(p.secondsPerLocation(), null);
 });
+
+test("tempo biezace: srednia z ostatnich 3 odstepow z czastkowym", () => {
+  const clock = new ManualClock(0);
+  const p = new PaceTracker(() => clock.now());
+  p.noteMove(); // t=0
+  clock.advance(4000);
+  p.noteMove(); // t=4000
+  clock.advance(4000);
+  p.noteMove(); // t=8000
+  clock.advance(1000); // czastkowy odstęp 1000 ms i rosnie
+  assert.equal(p.currentSeconds(), 3); // (1000+4000+4000)/3 = 3000 ms
+  clock.advance(2000); // czastkowy 3000
+  const v = p.currentSeconds();
+  assert.ok(v !== null && Math.abs(v - 11 / 3) < 1e-9); // (3000+4000+4000)/3
+});
+
+test("tempo biezace: jeden ruch to za malo (brak pelnej pary)", () => {
+  const clock = new ManualClock(0);
+  const p = new PaceTracker(() => clock.now());
+  p.noteMove();
+  clock.advance(3000);
+  assert.equal(p.currentSeconds(), null);
+});
+
+test("tempo biezace: ponad 15 s bez ruchu - koniec tempa", () => {
+  const clock = new ManualClock(0);
+  const p = new PaceTracker(() => clock.now());
+  p.noteMove();
+  clock.advance(4000);
+  p.noteMove();
+  clock.advance(16_000);
+  assert.equal(p.currentSeconds(), null);
+});
+
+test("tempo biezace: reset czysci", () => {
+  const clock = new ManualClock(0);
+  const p = new PaceTracker(() => clock.now());
+  p.noteMove();
+  clock.advance(4000);
+  p.noteMove();
+  clock.advance(1000);
+  p.reset();
+  assert.equal(p.currentSeconds(), null);
+});

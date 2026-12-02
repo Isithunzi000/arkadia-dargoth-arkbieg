@@ -1,7 +1,7 @@
 import type { Trend } from "../core/engine.js";
 import type { Prediction } from "../core/prediction.js";
 import { trendBand } from "../core/levels.js";
-import { directionMark, levelLabel, predictionText } from "./format.js";
+import { directionMark, formatPaceSeconds, levelLabel, predictionText } from "./format.js";
 
 export interface HistoryPoint {
   t: number;
@@ -13,6 +13,8 @@ export interface WidgetState {
   trend: Trend;
   prediction: Prediction;
   history: HistoryPoint[];
+  /** bieżące tempo kroku (sekundy); null = jawny brak pomiarów */
+  paceSeconds?: number | null;
 }
 
 export interface Segment {
@@ -71,6 +73,7 @@ export class WidgetView {
   readonly element: HTMLDivElement;
   private readonly head: HTMLDivElement;
   private readonly bar: HTMLDivElement;
+  private readonly foot: HTMLDivElement;
 
   constructor() {
     this.element = document.createElement("div");
@@ -92,6 +95,12 @@ export class WidgetView {
     this.bar.style.gap = "1px";
     this.bar.style.height = "14px";
     this.element.appendChild(this.bar);
+
+    this.foot = document.createElement("div");
+    this.foot.className = "arkbieg-widget__foot";
+    this.foot.style.color = "var(--popup-text-faint)";
+    this.foot.style.fontSize = "11px";
+    this.element.appendChild(this.foot);
   }
 
   update(state: WidgetState, now: number): void {
@@ -103,6 +112,10 @@ export class WidgetView {
     this.head.textContent = tail
       ? `${directionMark(state.trend)} ${head} · ${tail}`
       : `${directionMark(state.trend)} ${head}`;
+
+    const pace = state.paceSeconds ?? null;
+    this.foot.textContent =
+      pace !== null ? `Tempo: ${formatPaceSeconds(pace)}` : "Tempo: brak pomiarów";
 
     this.bar.textContent = "";
     for (const seg of buildSegments(state.history, now)) {

@@ -9,6 +9,8 @@ export interface ChipState {
   prediction: Prediction;
   warningLevel: number;
   hideChipAtRest: boolean;
+  /** bieżące tempo kroku (sekundy); null = bez segmentu tempa */
+  paceSeconds?: number | null;
 }
 
 const TONE_FILL: Record<"ok" | "warn" | "danger", string> = {
@@ -90,7 +92,11 @@ export class ChipView {
     this.element.style.display = "";
 
     this.dir.textContent = directionMark(state.trend);
-    this.val.textContent = chipText(state);
+    this.val.textContent = chipText({
+      level: state.level,
+      prediction: state.prediction,
+      paceSeconds: state.paceSeconds ?? null,
+    });
 
     const pct = Math.round((Math.min(9, Math.max(0, state.level)) / 9) * 100);
     this.fill.style.width = `${pct}%`;

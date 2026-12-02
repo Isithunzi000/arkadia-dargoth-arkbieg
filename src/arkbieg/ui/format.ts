@@ -47,19 +47,31 @@ export function predictionText(prediction: Prediction): string {
   }
 }
 
+// "1,8 s/krok" — przecinek, jedno miejsce po przecinku (UI klienta po
+// polsku, więc przecinek jak w całym interfejsie gry).
+export function formatPaceSeconds(sec: number): string {
+  return `${sec.toFixed(1).replace(".", ",")} s/krok`;
+}
+
 export interface ChipTextInput {
   level: number;
   prediction: Prediction;
+  /** bieżące tempo kroku (sekundy); null = bez segmentu tempa */
+  paceSeconds?: number | null;
 }
 
-// "(7/9) · za ~12 lokacji (~40 s): wycieńczony (8/9)" — wyłącznie licznik
-// i słowna predykcja; nazwę bieżącego poziomu i trend niesie pasek
-// oraz karta szczegółów (tooltip).
+// "(7/9) · 1,8 s/krok · za ~12 lokacji (~40 s): wycieńczony (8/9)" —
+// licznik, bieżące tempo bez opisu i słowna predykcja; nazwę bieżącego
+// poziomu i trend niesie pasek oraz karta szczegółów (tooltip).
 export function chipText(input: ChipTextInput): string {
   const idx = Math.min(9, Math.max(0, Math.round(input.level)));
   const head = `(${idx}/9)`;
+  const pace =
+    input.paceSeconds !== null && input.paceSeconds !== undefined
+      ? ` · ${formatPaceSeconds(input.paceSeconds)}`
+      : "";
   const tail = predictionText(input.prediction);
-  return tail ? `${head} · ${tail}` : head;
+  return tail ? `${head}${pace} · ${tail}` : head + pace;
 }
 
 export type ChipTone = "ok" | "warn" | "danger" | "hidden";

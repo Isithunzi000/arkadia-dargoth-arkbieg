@@ -3,6 +3,8 @@
 // dokładnie raz na wejście na lokację (PositionTracker w kliencie).
 const DEFAULT_WINDOW_MS = 45_000;
 const DEFAULT_MAX_SAMPLES = 200;
+// Powyżej tego czasu od ostatniego ruchu tempo bieżące gaśnie.
+const CURRENT_STALE_MS = 15_000;
 
 export interface PaceSample {
   medianSeconds: number;
@@ -58,6 +60,24 @@ export class PaceTracker {
 
   secondsPerLocation(): number | null {
     return this.windowStats()?.medianSeconds ?? null;
+  }
+
+  // Bieżące tempo kroku: średnia z ostatnich 3 odstępów, gdzie najnowszy
+  // to odstęp cząstkowy od ostatniego ruchu — rośnie co sekundę, więc
+  // zwalnianie i przyspieszanie widać na żywo. Ponad 15 s bez ruchu =
+  // koniec tempa (zgodne z końcem trybu ruchu). Bez pełnej pary = null.
+  currentSeconds(): number | null {
+    const now = this.nowFn();
+    const n = this.stamps.length;
+    if (n < 2) return null;
+    const partial = now - this.stamps[n - 1];
+    if (partial > CURRENT_STALE_MS) return null;
+    const parts: number[] = [partial];
+    for (let i = n - 1; i >= 1 && parts.length < 3; i--) {
+      parts.push(this.stamps[i] - this.stamps[i - 1]);
+    }
+    const sum = parts.reduce((a, b) => a + b, 0);
+    return sum / parts.length / 1000;
   }
 
   reset(): void {

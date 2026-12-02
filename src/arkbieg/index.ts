@@ -11,6 +11,7 @@ import { FatigueEngine } from "./core/engine.js";
 import { PaceTracker } from "./core/pace.js";
 import { BlockTracker } from "./core/blocks.js";
 import { predict, type Prediction } from "./core/prediction.js";
+import { LivePredictor } from "./core/livePrediction.js";
 import { createGmcpCharStateAdapter } from "./adapters/gmcpCharState.js";
 import { createMapMoveAdapter } from "./adapters/mapMove.js";
 import { createRoomInfoAdapter } from "./adapters/roomInfo.js";
@@ -53,6 +54,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
   });
   const tracker = new PaceTracker(() => clock.now(), { maxSamples: settings.paceSamples });
   const blockTracker = new BlockTracker(() => clock.now());
+  const livePredict = new LivePredictor();
   let savedPace = store.loadPace();
   let lastPaceSaveMs = clock.now();
   const history: HistoryPoint[] = [];
@@ -121,9 +123,9 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
   let popupHandle: { open(): Promise<void>; close(): void } | null = null;
 
   function computePrediction(): Prediction {
-    // pełny szacunek drogi do ekstremum ze zmierzonych temp; liczba
-    // zmienia się, gdy zmienią się współczynniki, nie z upływem czasu
-    return predict({
+    // żywa prognoza: zakotwiczona w czasie, odlicza co sekundę; każdy
+    // nowy odczyt GMCP albo zmiana współczynnika zakotwicza od nowa
+    return livePredict.update({
       level: engine.level,
       trend: engine.trend(),
       mode: engine.workMode(),
@@ -131,6 +133,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
       secPerLoc: tracker.secondsPerLocation() ?? savedPace?.medianSeconds ?? null,
       riseSecPerLevel: engine.risingSecondsPerLevel(),
       recoverySecPerLevel: engine.recoverySecondsPerLevel(),
+      nowMs: clock.now(),
     });
   }
 
@@ -170,6 +173,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
       prediction,
       warningLevel: settings.warningLevel,
       hideChipAtRest: settings.hideChipAtRest,
+      paceSeconds: tracker.currentSeconds(),
     });
     // Klient renderuje zawartosc stopki i widzetu z chwili rejestracji;
     // kazda pozniejsza zmiana musi isc przez uchwyt (setContent/setVisible),
@@ -182,6 +186,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
         trend: engine.trend(),
         prediction,
         history,
+        paceSeconds: tracker.currentSeconds(),
       },
       clock.now(),
     );
@@ -232,6 +237,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     engine.reset();
     tracker.reset();
     blockTracker.reset();
+    livePredict.reset();
     history.length = 0;
     refresh();
   });

@@ -208,6 +208,10 @@ export class FatigueEngine {
 
   trend(): Trend {
     this.settle();
+    // Dno i sufit skali zamykają kierunek: niżej niż 0 i wyżej niż 9
+    // się nie da, więc spadek przy zerze czy wzrost przy dziewiątce
+    // to kierunek stabilny (wskaźnik znika przy pełnym wypoczęciu).
+    if (this.hasLevel && (this.curLevel <= 0 || this.curLevel >= 9)) return "stable";
     // W ruchu trend liczy się od początku bieżącego odcinka ruchu —
     // surowe okno czasowe sięgałoby jeszcze do odpoczynku sprzed biegu
     // i zgłaszało fałszywy kierunek.

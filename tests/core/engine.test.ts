@@ -333,3 +333,20 @@ test("auto: getter funkcyjny dziala jak wartosc prosta", () => {
   assert.equal(engine.recoverySecondsPerLevel(), 20_000);
   assert.equal(engine.trend(), "falling");
 });
+
+test("dno: poziom 0 daje kierunek stabilny (warunek ukrycia wskaznika)", () => {
+  const { clock, engine } = setup();
+  engine.setLevel(2);
+  clock.advance(10_000);
+  engine.setLevel(0);
+  // spadek do zera zamyka kierunek — nizej sie juz nie da
+  assert.equal(engine.trend(), "stable");
+});
+
+test("sufit: poziom 9 daje kierunek stabilny", () => {
+  const { clock, engine } = setup();
+  engine.setLevel(7);
+  clock.advance(10_000);
+  engine.setLevel(9);
+  assert.equal(engine.trend(), "stable");
+});
