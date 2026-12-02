@@ -175,13 +175,14 @@ dla trybu predykcji, kierunku oraz widoczności tempa. Reguły:
   choroba), nawet do 9/9, nigdy spadek wbrew GMCP.
 - Dno (0) zamyka kierunek zawsze (z 0/9 spadek niemożliwy); sufit (9)
   zamyka kierunek wyłącznie w ruchu — w postoju z 9/9 kierunek to ▼.
-- Wyjście z postoju dłuższego niż 10 s zeruje filtr poziomu: ujemna
+- Wyjście z postoju zeruje filtr poziomu (od 1.0.20 przy każdym
+  wyjściu, wcześniej tylko po postoju dłuższym niż 10 s): ujemna
   stawka z fazy regeneracji nie przecieka do fazy biegu (koniec
-  fałszywego „w pełni wypoczęty za X" w pierwszych sekundach biegu);
-  kierunek „—" do pierwszego odczytu GMCP, potem jak w ruchu. Postój
-  krótszy niż 10 s nie zeruje — kroki przesunięcia i krótkie pauzy
-  nie mrugają kierunkiem. Spadek w ruchu pozostaje pokazywany po
-  potwierdzeniu GMCP (regeneracja może przewyższać przyrost z chodu).
+  fałszywego „w pełni wypoczęty za X" w pierwszych sekundach biegu
+  i końca wektora w złą stronę po krótkim postoju); kierunek „—"
+  do pierwszego odczytu GMCP, potem jak w ruchu. Spadek w ruchu
+  pozostaje pokazywany po potwierdzeniu GMCP (regeneracja może
+  przewyższać przyrost z chodu).
 - Predykcja przestaje dryfować w górę w momencie detekcji; bez
   zmierzonego tempa regeneracji pokazuje jawny napis
   „regeneracja (brak pomiaru)" zamiast pustki.
@@ -333,9 +334,17 @@ GMCP, dryf między zdarzeniami): reakcja po 1 przejściu zamiast
 wypełniania okna, mniejsze drgania niż reguła pierwszy/ostatni.
 Próg stabilności: wolniej niż 1 poziom na 45 s = stabilny. Dno skali
 (0/9) stabilne jak dotychczas; sufit (9/9) stabilny w ruchu. Od 1.0.16
-filtr zeruje szybkość przy wyjściu z postoju dłuższego niż 10 s —
-stawka z fazy regeneracji nie wchodzi do fazy biegu (szczegóły w
-rozdziale o postoju). Zmierzone stałe (okna 45/60 s, AUTO_K)
+filtr zeruje szybkość przy wyjściu z postoju, od 1.0.20 przy każdym
+wyjściu (wcześniej tylko po postoju dłuższym niż 10 s) — stawka z fazy
+regeneracji nie wchodzi do fazy biegu (szczegóły w rozdziale o postoju).
+Od 1.0.20 dt korekty ma górny limit 10 s: zdarzenia GMCP w biegu
+przychodzą niemal wyłącznie przy zmianach poziomu, więc surowy dt
+równa się całemu odstępowi między wzrostami i rozcieńczał impuls
+stawki (0,4/dt) poniżej progu kierunku — po wznowieniu biegu kierunek
+pojawiał się dopiero po kilku wzrostach, przy tempie wolniejszym niż
+1 poziom/45 s nigdy, a zdarzenia w tej samej milisekundzie traciły
+impuls całkowicie. Limit dt przywraca deklarowaną reakcję po 1
+przejściu. Zmierzone stałe (okna 45/60 s, AUTO_K)
 zostają autorytetem pomiaru — filtr karmi wyłącznie kierunek.
 
 Kierunek zmęczenia na dnie (0) i suficie (9) skali liczony jako stabilny
