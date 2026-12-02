@@ -15,10 +15,11 @@ const AUTO_K = 4;
 const AUTO_MAX_MS = 120_000;
 // Jedna podłoga dla jedynego okna pomiaru zmian w bezruchu.
 const AUTO_REST_FLOOR_MS = 45_000;
-// Zapamiętana ostatnia zmierzona stawka regeneracji żyje w RAM co
-// najwyżej tyle ponad ostatni świeży pomiar; starsza wygasa do
-// „brak pomiaru" — stawka z poprzedniej fazy gry przestaje być wiarygodna.
-const RECOVERY_FALLBACK_MAX_AGE_MS = 5 * 60_000;
+// Zapamiętana ostatnia zmierzona stawka (regeneracji lub narastania
+// w bezruchu) żyje w RAM co najwyżej tyle ponad ostatni świeży pomiar;
+// starsza wygasa do „brak pomiaru" — stawka z poprzedniej fazy gry
+// przestaje być wiarygodna.
+const RATE_FALLBACK_MAX_AGE_MS = 5 * 60_000;
 // Postój krótszy niż ten próg nie zeruje filtra poziomu — kroki
 // przesunięcia i krótkie pauzy nie mogą mrugać kierunkiem.
 const FILTER_RESET_AFTER_STAND_MS = 10_000;
@@ -93,6 +94,12 @@ export class FatigueEngine {
   // bieg wymazał odstępy). Wyłącznie RAM, zerowane przy zmianie postaci.
   private lastRecoveryMs: number | null = null;
   private lastRecoveryAtMs: number | null = null;
+  // Zapamiętana ostatnia zmierzona mediana narastania w bezruchu
+  // (walka, zioła) i czas jej policzenia — zapas dla pierwszych
+  // sekund postoju po długim biegu, gdy okno czasowe jest puste.
+  // Wyłącznie RAM, zerowane przy zmianie postaci.
+  private lastRisingMs: number | null = null;
+  private lastRisingAtMs: number | null = null;
   private lastTickMs: number;
 
   constructor(opts: {
@@ -263,7 +270,7 @@ export class FatigueEngine {
       if (
         this.lastRecoveryMs !== null &&
         this.lastRecoveryAtMs !== null &&
-        now - this.lastRecoveryAtMs <= RECOVERY_FALLBACK_MAX_AGE_MS
+        now - this.lastRecoveryAtMs <= RATE_FALLBACK_MAX_AGE_MS
       ) {
         return this.lastRecoveryMs;
       }
@@ -290,8 +297,22 @@ export class FatigueEngine {
       if (rise <= 0) continue;
       intervals.push((b.t - a.t) / rise);
     }
-    if (intervals.length === 0) return null;
-    return median([...intervals].sort((x, y) => x - y));
+    if (intervals.length === 0) {
+      // Okno puste: zapas z ostatniego świeżego pomiaru, dopóki nie
+      // wygaśnie; brak zapasu = jawny brak pomiaru, nigdy zgadywana wartość.
+      if (
+        this.lastRisingMs !== null &&
+        this.lastRisingAtMs !== null &&
+        now - this.lastRisingAtMs <= RATE_FALLBACK_MAX_AGE_MS
+      ) {
+        return this.lastRisingMs;
+      }
+      return null;
+    }
+    const fresh = median([...intervals].sort((x, y) => x - y));
+    this.lastRisingMs = fresh;
+    this.lastRisingAtMs = now;
+    return fresh;
   }
 
   // Zmierzone poziomy na lokację z ruchów (suma przyrostów / suma ruchów).
@@ -343,6 +364,8 @@ export class FatigueEngine {
     this.lastTickMs = this.clock.now();
     this.lastRecoveryMs = null;
     this.lastRecoveryAtMs = null;
+    this.lastRisingMs = null;
+    this.lastRisingAtMs = null;
     this.filter.reset();
   }
 }

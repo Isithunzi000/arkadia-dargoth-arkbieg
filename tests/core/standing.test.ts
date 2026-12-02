@@ -348,3 +348,62 @@ test("regeneracja: puste okno bez zapisanego pomiaru = brak pomiaru", () => {
   const { engine } = setupRecovery();
   assert.equal(engine.recoverySecondsPerLevel(), null);
 });
+
+// Zapamiętana stawka narastania w bezruchu (1.0.19): ten sam mechanizm
+// co przy regeneracji — ostatni świeży pomiar służy jako zapas, gdy okno
+// czasowe jest puste (długi bieg wymazał odstępy bezruchowe), ale tylko
+// młodszy niż 5 minut; w RAM, zerowane przy zmianie postaci.
+const measureRising = (engine: FatigueEngine, clock: ManualClock) => {
+  engine.setLevel(5);
+  clock.advance(20_000);
+  engine.setLevel(6); // wzrost 1: odstęp 20 s
+  clock.advance(10_000);
+  engine.setLevel(7); // wzrost 2: odstęp 10 s
+  clock.advance(20_000); // wyjście poza koniec ostatniego odstępu
+  return engine.risingSecondsPerLevel(); // 15_000, zapisuje stawkę
+};
+
+test("narastanie: zapamiętana stawka służy jako zapas gdy okno puste", () => {
+  const { clock, engine } = setupRecovery();
+  assert.equal(measureRising(engine, clock), 15_000);
+  clock.advance(60_000); // okno 45 s puste, wiek stawki 60 s < 5 min
+  assert.equal(engine.risingSecondsPerLevel(), 15_000);
+});
+
+test("narastanie: zapas wygasa po 5 minutach bez świeżego pomiaru", () => {
+  const { clock, engine } = setupRecovery();
+  measureRising(engine, clock);
+  clock.advance(60_000);
+  assert.equal(engine.risingSecondsPerLevel(), 15_000); // jeszcze żywy
+  clock.advance(4 * 60_000 + 15_000); // łącznie ponad 5 min od zapisu
+  assert.equal(engine.risingSecondsPerLevel(), null);
+});
+
+test("narastanie: świeży pomiar nadpisuje zapamiętaną stawkę", () => {
+  const { clock, engine } = setupRecovery();
+  measureRising(engine, clock);
+  clock.advance(60_000); // zapas 15 s działa
+  assert.equal(engine.risingSecondsPerLevel(), 15_000);
+  clock.advance(120_000);
+  engine.setLevel(8); // wzrost w biegu - rodziela pary historii
+  clock.advance(25_000);
+  engine.setLevel(9); // nowy wzrost po 25 s
+  clock.advance(25_000); // koniec odstępu w oknie 45 s
+  assert.equal(engine.risingSecondsPerLevel(), 25_000); // świeży nadpisuje
+  clock.advance(60_000); // okno puste, nowy zapas młodszy niż 5 min
+  assert.equal(engine.risingSecondsPerLevel(), 25_000);
+});
+
+test("narastanie: zmiana postaci zeruje zapamiętaną stawkę", () => {
+  const { clock, engine } = setupRecovery();
+  measureRising(engine, clock);
+  clock.advance(60_000);
+  assert.equal(engine.risingSecondsPerLevel(), 15_000);
+  engine.reset();
+  assert.equal(engine.risingSecondsPerLevel(), null);
+});
+
+test("narastanie: puste okno bez zapisanego pomiaru = brak pomiaru", () => {
+  const { engine } = setupRecovery();
+  assert.equal(engine.risingSecondsPerLevel(), null);
+});
