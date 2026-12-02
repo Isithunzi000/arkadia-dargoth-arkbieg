@@ -46,7 +46,7 @@ test('opis: meta.ts rowny plugin.json', () => {
 });
 
 test('wydanie: numer wersji przygotowany do wydania', () => {
-  assert.equal(metaVersion(), '1.0.21');
+  assert.equal(metaVersion(), '1.0.22');
 });
 
 test('paczka: najnowszy zip w releases/ zgodny z wersja (gdy zipy istnieja)', () => {
