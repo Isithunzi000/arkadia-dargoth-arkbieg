@@ -37,6 +37,9 @@ parent = ref["object"]["sha"]
 
 entries = []
 for rel in files:
+    if rel.endswith(":DELETE"):
+        entries.append({"path": rel[:-7], "mode": "100644", "type": "blob", "sha": None})
+        continue
     with open(f"{ROOT}/{rel}", "rb") as f:
         raw = f.read()
     b = api("POST", f"/repos/{REPO}/git/blobs", {

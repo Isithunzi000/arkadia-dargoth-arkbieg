@@ -341,17 +341,22 @@ zostają autorytetem pomiaru — filtr karmi wyłącznie kierunek.
 Kierunek zmęczenia na dnie (0) i suficie (9) skali liczony jako stabilny
 — wskaźnik znika przy pełnym wypoczęciu z włączoną opcją ukrywania.
 
-## Zablokowane próby ruchu — rozliczanie przez gmcp.room.info (od 1.0.10)
+## Zablokowane próby ruchu — licznik wycofany w 1.0.17
 
-`mapMove` strzela optymistycznie przy wysłaniu komendy — także dla
-ruchów zablokowanych (bez zmiany lokacji). Autorytetem jest pakiet
-`gmcp.room.info` (tożsamość lokacji ze współrzędnych mapy
-`map{x,y,z,domain,id}`): zmiana lokacji potwierdza dokładnie jeden
-krok, nadmiar oczekujących prób nad jedną zmianą to ruchy bez skutku;
-ta sama lokacja rozlicza wszystkie oczekujące próby jako zablokowane.
-Backstop: próba bez żadnej odpowiedzi rozliczana po 5 s z tyknięcia
-co 1 s. Wzorzec tekstowy `, lecz …zatrzymują cię.` wypada (nie
-łapie wszystkich blokad i dublowałby rozliczanie).
+Pomiar z 2026-12-02 (ta sama trasa, 18 lokacji, wersje 1.0.16 i
+1.0.17): `mapMove` raportuje 18/18 kroków niezależnie od tempa i
+terenu, a klucz `map` pakietu `gmcp.room.info` pojawia się tylko w
+~7/18 lokacji — i to deterministycznie dla danego terenu (identyczne
+11 lokacji bez klucza w obu wersjach, przy zupełnie różnych tempach).
+Wniosek: pokrycie `gmcp.room.info` zależy wyłącznie od terenu, nie od
+szybkości biegu, i nie osiąga 100% w żadnym warunkach. Licznik
+„Zablokowane próby ruchu" zawyżał wynik od 1.0.10 w terenach bez
+klucza `map` i został wycofany — zostaje jedynie wiarygodny licznik
+„Blokady ruchu (9/9)" (wejścia na poziom 9). „Pokonane lokacje" to
+licznik zgłoszeń `mapMove`, nie licznik potwierdzonych wejść.
+Autorytetem ruchu jest wyłącznie `mapMove` — jedyne zdarzenie klienta
+zgłaszające każdą próbę ruchu; pewność „próba wysłana" = 100%, pewność
+„krok udany" nie jest osiągalna z żadnego sygnału klienta.
 
 ## Pełny dokument GMCP w projekcie
 
