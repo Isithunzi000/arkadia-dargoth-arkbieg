@@ -186,16 +186,27 @@ test("wznowienie: po postoju >= 10 s kierunek czysty do GMCP (reset filtra)", ()
   assert.equal(s.engine.filteredTrend(), "rising");
 });
 
-test("wznowienie: krotki postoj ponizej 10 s NIE resetuje filtra", () => {
+test("wznowienie: krotki postoj zeruje stawke — kierunek czysty do pierwszego GMCP", () => {
   const s = scenario();
   s.clock.advance(3_000); // wejscie w postoj
   s.clock.advance(2_000);
+  s.engine.filteredTrend(); // tik odswiezania (co 1 s) — kotwica postoju
   s.engine.setLevel(5); // spadek w trakcie krotkiego postoju
-  // wznowienie po ~5 s stania — ponizej progu resetu
+  // wznowienie po ~5 s stania
   s.clock.advance(670); s.engine.noteMapMove(); s.tracker.noteMove();
   s.clock.advance(670); s.engine.noteMapMove(); s.tracker.noteMove();
   assert.equal(s.tracker.isStanding(), false);
-  // filtr nietkniety: dodatnia stawka z biegu dalej daje wzrost od razu
+  s.engine.filteredTrend(); // tik odswiezania (co 1 s) — zerowanie przy wyjsciu
+  // bez przecieku ujemnej stawki z postoju kierunek jest czysty (1.0.20)
+  assert.equal(s.engine.filteredTrend(), "stable");
+  // pierwszy wzrost po wznowieniu ustawia kierunek po 1 przejsciu;
+  // kroki co 2 s utrzymuja tryb biegu
+  for (let i = 0; i < 10; i++) {
+    s.clock.advance(2_000);
+    s.engine.noteMapMove();
+    s.tracker.noteMove();
+  }
+  s.engine.setLevel(6);
   assert.equal(s.engine.filteredTrend(), "rising");
 });
 
@@ -406,4 +417,90 @@ test("narastanie: zmiana postaci zeruje zapamiętaną stawkę", () => {
 test("narastanie: puste okno bez zapisanego pomiaru = brak pomiaru", () => {
   const { engine } = setupRecovery();
   assert.equal(engine.risingSecondsPerLevel(), null);
+});
+
+// Kierunek po wznowieniu (1.0.20): limit dt korekty filtra + zerowanie
+// stawki przy KAŻDYM wyjściu z postoju. Zgłoszone LIVE: po postoju
+// wektora brak albo pokazywał złą stronę — impuls wzrostu 0.4/dt był
+// rozcieńczany pełnym odstępem między zdarzeniami GMCP (w biegu GMCP
+// przychodzi niemal tylko przy zmianach poziomu), więc kierunek po
+// wznowieniu pojawiał się dopiero po kilku wzrostach albo wcale; a
+// krótki postój (poniżej dawnego progu 10 s) nie zerował filtra —
+// ujemna stawka z regeneracji przeciekała do fazy biegu.
+const setupResume = () => {
+  const clock = new ManualClock(0);
+  const tracker = new PaceTracker(() => clock.now());
+  const engine = new FatigueEngine({
+    clock,
+    histMs: 20_000,
+    restMs: 45_000,
+    standing: () => tracker.isStanding(),
+  });
+  return { clock, tracker, engine };
+};
+
+test("wznowienie 1.0.20: pierwszy wzrost po długim postoju daje kierunek po 1 przejściu (dt ponad limit)", () => {
+  const { clock, tracker, engine } = setupResume();
+  engine.setLevel(4);
+  const step = () => {
+    clock.advance(670);
+    engine.noteMapMove();
+    tracker.noteMove();
+  };
+  for (let i = 0; i < 10; i++) step();
+  clock.advance(30_000); // wejście w postój
+  engine.filteredTrend(); // tik odświeżania — kotwica początku postoju
+  clock.advance(30_000);
+  engine.setLevel(3); // spadek w postoju (regeneracja)
+  clock.advance(20_000); // postój łącznie ~80 s
+  step();
+  step(); // wyjście ze stania zmierzonym odstępem
+  assert.equal(tracker.isStanding(), false);
+  engine.filteredTrend(); // tik odświeżania (co 1 s) — zerowanie przy wyjściu
+  // 40 s biegu bez zdarzenia GMCP — w biegu GMCP przychodzi niemal
+  // wyłącznie przy zmianach poziomu, więc dt pierwszego wzrostu
+  // wynosi dziesiątki sekund; kroki co 2 s utrzymują tryb biegu
+  for (let i = 0; i < 20; i++) {
+    clock.advance(2_000);
+    engine.noteMapMove();
+    tracker.noteMove();
+  }
+  engine.setLevel(4); // pierwszy wzrost po wznowieniu
+  assert.equal(engine.filteredTrend(), "rising");
+});
+
+test("wznowienie 1.0.20: krótki postój nie przecieka ujemnej stawki do fazy biegu", () => {
+  const { clock, tracker, engine } = setupResume();
+  engine.setLevel(5);
+  const step = () => {
+    clock.advance(670);
+    engine.noteMapMove();
+    tracker.noteMove();
+  };
+  for (let i = 0; i < 10; i++) step();
+  clock.advance(5_000); // krótki postój (poniżej dawnego progu 10 s)
+  engine.filteredTrend(); // tik odświeżania (co 1 s) — kotwica postoju
+  engine.setLevel(4); // spadek w trakcie postoju
+  step();
+  step(); // wznowienie
+  assert.equal(tracker.isStanding(), false);
+  engine.filteredTrend(); // tik odświeżania (co 1 s) — zerowanie przy wyjściu
+  // brak przecieku: kierunek czysty, nie „falling" z fazy regeneracji
+  assert.equal(engine.filteredTrend(), "stable");
+  for (let i = 0; i < 20; i++) {
+    clock.advance(2_000);
+    engine.noteMapMove();
+    tracker.noteMove();
+  }
+  engine.setLevel(5); // pierwszy wzrost — dt ponad limit
+  assert.equal(engine.filteredTrend(), "rising");
+});
+
+test("wznowienie 1.0.20: wolne tempo 60 s na poziom daje kierunek po 1 przejściu", () => {
+  const clock = new ManualClock(0);
+  const engine = new FatigueEngine({ clock, histMs: 20_000, restMs: 45_000 });
+  engine.setLevel(3);
+  clock.advance(60_000);
+  engine.setLevel(4);
+  assert.equal(engine.filteredTrend(), "rising");
 });

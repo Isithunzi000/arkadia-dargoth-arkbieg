@@ -49,3 +49,13 @@ test("filtr: poziom trzymany w skali 0-9", () => {
   f.update(9, 20_000);
   assert.ok(f.level()! <= 9);
 });
+
+test("filtr: przejscie w tej samej milisekundzie liczy sie do szybkosci", () => {
+  const f = new AlphaBetaFilter();
+  f.update(3, 1_000);
+  f.update(4, 1_000); // burst zdarzen — dt = 0
+  // impuls przejscia nie moze zginac: kierunek ma go zobaczyc;
+  // poziom to estymata wygladzona (0.8 x innowacja), nie kopia odczytu
+  assert.ok(f.ratePerMs() > 0);
+  assert.ok(f.level()! > 3.5 && f.level()! <= 4);
+});

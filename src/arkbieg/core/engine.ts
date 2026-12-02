@@ -20,9 +20,6 @@ const AUTO_REST_FLOOR_MS = 45_000;
 // starsza wygasa do „brak pomiaru" — stawka z poprzedniej fazy gry
 // przestaje być wiarygodna.
 const RATE_FALLBACK_MAX_AGE_MS = 5 * 60_000;
-// Postój krótszy niż ten próg nie zeruje filtra poziomu — kroki
-// przesunięcia i krótkie pauzy nie mogą mrugać kierunkiem.
-const FILTER_RESET_AFTER_STAND_MS = 10_000;
 
 export interface EngineStats {
   moves: number;
@@ -64,8 +61,8 @@ export class FatigueEngine {
   // Poziom z chwili wejścia w postój — granica uczciwości kierunku:
   // wzrost powyżej niej w trakcie postoju = narastanie, nie regeneracja.
   private standLevel: number | null = null;
-  // Chwila wejścia w postój — reset filtra po wyjściu liczy się tylko
-  // dla postoju dłuższego niż FILTER_RESET_AFTER_STAND_MS.
+  // Chwila wejścia w postój — zerowanie stawki filtra po wyjściu
+  // liczy się od pierwszego tiku kierunku na wolnym detektorze.
   private standStartMs: number | null = null;
 
   get level(): number {
@@ -217,9 +214,9 @@ export class FatigueEngine {
   // gdy od początku postoju poziom UROŚL (narastanie w bezruchu —
   // walka, zioło, choroba), kierunek rośnie — nawet do 9/9 — nie wolno
   // pokazywać spadku wbrew GMCP. Sufit zamyka kierunek wyłącznie w ruchu
-  // (wzrost nadal niemożliwy). Wyjście z postoju dłuższego niż próg
-  // zeruje filtr: ujemna stawka z fazy regeneracji nie przecieka do
-  // fazy biegu, kierunek "—" do pierwszego odczytu GMCP.
+  // (wzrost nadal niemożliwy). Wyjście z postoju zeruje filtr:
+  // ujemna stawka z fazy regeneracji nie przecieka do fazy biegu,
+  // kierunek "—" do pierwszego odczytu GMCP.
   // W ruchu: filtr alfa-beta — łapie prawdziwą zmianę po 1 przejściu
   // i mniej drga niż reguła pierwszy/ostatni z okna czasowego.
   filteredTrend(): Trend {
@@ -235,8 +232,13 @@ export class FatigueEngine {
       return "falling";
     }
     if (this.standLevel !== null) {
-      const stoodMs = this.clock.now() - (this.standStartMs ?? this.clock.now());
-      if (stoodMs >= FILTER_RESET_AFTER_STAND_MS) this.filter.zeroRate();
+      // Wyjście z postoju zawsze zeruje stawkę: ujemna stawka z fazy
+      // regeneracji nie może wejść do fazy biegu (po krótkim postoju
+      // przeciekała i kierunek pokazywał regenerację w biegu). Długość
+      // postoju nie ma znaczenia — kierunek w trakcie samego postoju
+      // liczy gałąź uczciwości, nie filtr, a responsywny filtr (limit
+      // dt) odtwarza kierunek po pierwszym przejściu GMCP.
+      this.filter.zeroRate();
     }
     this.standLevel = null;
     this.standStartMs = null;
