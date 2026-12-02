@@ -88,9 +88,12 @@ Analiza 576 sesji (ruch.tsv + surowe logi):
   czasowa („za ~40 s: całkowicie wycieńczony"). Postać w ruchu + wzrost
   → predykcja ruchowa („za ~12 lokacji ~40 s: całkowicie wycieńczony"),
   czas wyprowadzany z niej (lokacje × tempo). Spadek poziomu → licznik
-  regeneracji czasowy, ruch bez znaczenia. Czas to pełny szacunek drogi
-  do ekstremum (1.0.9) — upływ nie skraca estymaty zawierającej całą
-  drogę. Przełączanie trybu z histerezą (stan
+  regeneracji czasowy, ruch bez znaczenia. Od 1.0.11 prognoza jest
+  „żywa”: zakotwiczona w czasie — modelowany poziom dryfuje ze zmierzonym
+  tempem od ostatniego zakotwiczenia (nowy odczyt GMCP albo zmiana
+  współczynnika zakotwicza od nowa), więc odliczanie do ekstremu tyka
+  co sekundę; autorytet poziomu pozostaje GMCP (ekstrapolacja w czasie,
+  nie nowe źródło danych). Przełączanie trybu z histerezą (stan
   ruchu z okna od ostatniego `mapMove`), inaczej
   chip skacze między trybami przy chwilowym postoju. W trybie
   stacjonarnym ticki są impulsowe (rundy walki) — wygładzanie w oknie
@@ -244,6 +247,21 @@ diagonale łamały klasyczny wzorzec `[a-z]+` (client/scripts/move.ts łączy
 je dywizem `[A-Za-z\-]+`), a tempo z okna czasowego nie zależy od
 formy komunikatu wcale. Zapas po przeładowaniu: ostatnia dobra
 mediana zapisana per postać (magazyn klienta, klucz „pace").
+
+## Tempo bieżące vs mediana (od 1.0.11)
+
+Dwa odczyty o różnych zadaniach:
+
+- **Bieżące** (stopka i płytka): średnia z ostatnich 3 odstępów,
+  gdzie najnowszy to odstęp cząstkowy od ostatniego ruchu — rośnie co
+  sekundę, więc przyspieszanie i zwalnianie widać na żywo; ponad 15 s
+  bez ruchu = brak tempa. Tylko świeży pomiar z sesji (bez zapasu —
+  wyświetlane liczby są zmierzone, nie przenoszone).
+- **Mediana** (zakładka Statystyki): spokojny odczyt z okna 45 s z
+  liczbą pomiarów — do kalibracji i wiarygodnego odczytu.
+
+Kierunek zmęczenia na dnie (0) i suficie (9) skali liczony jako stabilny
+— wskaźnik znika przy pełnym wypoczęciu z włączoną opcją ukrywania.
 
 ## Zablokowane próby ruchu — rozliczanie przez gmcp.room.info (od 1.0.10)
 
