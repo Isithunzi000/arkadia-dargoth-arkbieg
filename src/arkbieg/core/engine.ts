@@ -15,6 +15,9 @@ const AUTO_K = 4;
 const AUTO_MAX_MS = 120_000;
 // Jedna podłoga dla jedynego okna pomiaru zmian w bezruchu.
 const AUTO_REST_FLOOR_MS = 45_000;
+// Postój krótszy niż ten próg nie zeruje filtra poziomu — kroki
+// przesunięcia i krótkie pauzy nie mogą mrugać kierunkiem.
+const FILTER_RESET_AFTER_STAND_MS = 10_000;
 
 export interface EngineStats {
   moves: number;
@@ -57,6 +60,9 @@ export class FatigueEngine {
   // Poziom z chwili wejścia w postój — granica uczciwości kierunku:
   // wzrost powyżej niej w trakcie postoju = narastanie, nie regeneracja.
   private standLevel: number | null = null;
+  // Chwila wejścia w postój — reset filtra po wyjściu liczy się tylko
+  // dla postoju dłuższego niż FILTER_RESET_AFTER_STAND_MS.
+  private standStartMs: number | null = null;
 
   get level(): number {
     return this.curLevel;
@@ -194,23 +200,38 @@ export class FatigueEngine {
     return this.clock.now() - this.lastMoveMs < this.getHistMs() ? "motion" : "stationary";
   }
 
-  // Kierunek. Postój (z zewnętrznego detektora tempa) przy poziomie 1-8
-  // = regeneracja od razu — nie trzeba czekać na pierwszy spadek GMCP
-  // (zmierzone ~10 s/poziom); reguła dna i sufitu nadal zamyka kierunek.
-  // Wyjątek uczciwości: gdy od początku postoju poziom UROŚL (narastanie
-  // w bezruchu), kierunek rośnie — nie wolno pokazywać spadku wbrew GMCP.
+  // Kierunek. Dno skali zamyka kierunek zawsze (z 0/9 spadek niemożliwy).
+  // Postój (z zewnętrznego detektora tempa) przy poziomie 1-9 =
+  // regeneracja od razu — nie trzeba czekać na pierwszy spadek GMCP
+  // (zmierzone ~10 s/poziom); z 9/9 spadek jest jedynym możliwym
+  // kierunkiem, więc sufit nie zamyka go w postoju. Wyjątek uczciwości:
+  // gdy od początku postoju poziom UROŚL (narastanie w bezruchu —
+  // walka, zioło, choroba), kierunek rośnie — nawet do 9/9 — nie wolno
+  // pokazywać spadku wbrew GMCP. Sufit zamyka kierunek wyłącznie w ruchu
+  // (wzrost nadal niemożliwy). Wyjście z postoju dłuższego niż próg
+  // zeruje filtr: ujemna stawka z fazy regeneracji nie przecieka do
+  // fazy biegu, kierunek "—" do pierwszego odczytu GMCP.
   // W ruchu: filtr alfa-beta — łapie prawdziwą zmianę po 1 przejściu
   // i mniej drga niż reguła pierwszy/ostatni z okna czasowego.
   filteredTrend(): Trend {
     this.settle();
     if (!this.hasLevel) return "stable";
-    if (this.curLevel <= 0 || this.curLevel >= 9) return "stable";
+    if (this.curLevel <= 0) return "stable";
     if (this.standingFn()) {
-      if (this.standLevel === null) this.standLevel = this.curLevel;
+      if (this.standLevel === null) {
+        this.standLevel = this.curLevel;
+        this.standStartMs = this.clock.now();
+      }
       if (this.curLevel > this.standLevel) return "rising";
       return "falling";
     }
+    if (this.standLevel !== null) {
+      const stoodMs = this.clock.now() - (this.standStartMs ?? this.clock.now());
+      if (stoodMs >= FILTER_RESET_AFTER_STAND_MS) this.filter.zeroRate();
+    }
     this.standLevel = null;
+    this.standStartMs = null;
+    if (this.curLevel >= 9) return "stable";
     const eps = 1 / 45_000; // wolniej niż 1 poziom na 45 s = stabilny
     const rate = this.filter.ratePerMs();
     if (rate > eps) return "rising";
@@ -290,6 +311,7 @@ export class FatigueEngine {
     this.curLevel = 0;
     this.hasLevel = false;
     this.standLevel = null;
+    this.standStartMs = null;
     this.history = [];
     this.motionSamples = [];
     this.levelChanges = 0;

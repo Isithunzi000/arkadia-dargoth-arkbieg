@@ -41,6 +41,13 @@ export class AlphaBetaFilter {
     return this.lvl === null ? 0 : this.rate;
   }
 
+  // Zerowanie szybkości bez kasowania stanu: po długim postoju stara
+  // stawka z fazy regeneracji nie wchodzi do fazy biegu, a kierunek
+  // nadal łapie prawdziwą zmianę po 1 przejściu GMCP.
+  zeroRate(): void {
+    this.rate = 0;
+  }
+
   reset(): void {
     this.lvl = null;
     this.rate = 0;

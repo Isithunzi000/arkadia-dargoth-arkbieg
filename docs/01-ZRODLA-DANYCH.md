@@ -168,10 +168,20 @@ dla trybu predykcji, kierunku oraz widoczności tempa. Reguły:
   kończy postoju. Koszt: po szczerym wznowieniu tempo wraca po
   2 krokach, nie po 1 (pierwszy odstęp zawiera czas stania i tak
   jest pomijany w EMA).
-- Postój + poziom 1–8 → kierunek ▼ (regeneracja, zmierzona ~10 s/
-  poziom) od razu po detekcji; wyjątek: poziom wyższy niż na wejściu
-  w postój → ▲ (narastanie w bezruchu), nigdy spadek wbrew GMCP.
-- Dno (0) i sufit (9) zamykają kierunek jak dotychczas.
+- Postój + poziom 1–9 → kierunek ▼ (regeneracja, zmierzona ~10 s/
+  poziom) od razu po detekcji — także z 9/9, bo z poziomu blokady
+  spadek jest jedynym możliwym kierunkiem; wyjątek: poziom wyższy niż
+  na wejściu w postój → ▲ (narastanie w bezruchu — walka, zioło,
+  choroba), nawet do 9/9, nigdy spadek wbrew GMCP.
+- Dno (0) zamyka kierunek zawsze (z 0/9 spadek niemożliwy); sufit (9)
+  zamyka kierunek wyłącznie w ruchu — w postoju z 9/9 kierunek to ▼.
+- Wyjście z postoju dłuższego niż 10 s zeruje filtr poziomu: ujemna
+  stawka z fazy regeneracji nie przecieka do fazy biegu (koniec
+  fałszywego „w pełni wypoczęty za X" w pierwszych sekundach biegu);
+  kierunek „—" do pierwszego odczytu GMCP, potem jak w ruchu. Postój
+  krótszy niż 10 s nie zeruje — kroki przesunięcia i krótkie pauzy
+  nie mrugają kierunkiem. Spadek w ruchu pozostaje pokazywany po
+  potwierdzeniu GMCP (regeneracja może przewyższać przyrost z chodu).
 - Predykcja przestaje dryfować w górę w momencie detekcji; bez
   zmierzonego tempa regeneracji pokazuje jawny napis
   „regeneracja (brak pomiaru)" zamiast pustki.
@@ -321,8 +331,11 @@ Kierunek w UI i sygnatura prognozy z filtra alfa-beta (alfa 0.8,
 beta 0.4 — Kalman-lite: stan = poziom + szybkość, korekta przy każdym
 GMCP, dryf między zdarzeniami): reakcja po 1 przejściu zamiast
 wypełniania okna, mniejsze drgania niż reguła pierwszy/ostatni.
-Próg stabilności: wolniej niż 1 poziom na 45 s = stabilny. Dno i sufit
-skali stabilne jak dotychczas. Zmierzone stałe (okna 45/60 s, AUTO_K)
+Próg stabilności: wolniej niż 1 poziom na 45 s = stabilny. Dno skali
+(0/9) stabilne jak dotychczas; sufit (9/9) stabilny w ruchu. Od 1.0.16
+filtr zeruje szybkość przy wyjściu z postoju dłuższego niż 10 s —
+stawka z fazy regeneracji nie wchodzi do fazy biegu (szczegóły w
+rozdziale o postoju). Zmierzone stałe (okna 45/60 s, AUTO_K)
 zostają autorytetem pomiaru — filtr karmi wyłącznie kierunek.
 
 Kierunek zmęczenia na dnie (0) i suficie (9) skali liczony jako stabilny
