@@ -98,6 +98,16 @@ Dane operacyjne:
   (np. na żądanie z aliasu) i pokazywać modyfikatory bez modelowania.
   Decyzja na później.
 
+## Zapamiętana stawka narastania w bezruchu (1.0.19)
+
+Ten sam mechanizm co przy regeneracji, dla wzrostu poziomu stojąc
+(walka, zioła, choroby): ostatnia zmierzona mediana (w RAM) służy jako
+zapas przez **5 minut**, gdy okno pomiarowe jest puste (długi bieg
+wymazał odstępy bezruchowe). Świeży pomiar zawsze nadpisuje zapas,
+wygaśnięcie daje „brak pomiaru", zmiana postaci czyści zapas.
+Wektora wzrostu w ruchu to nie dotyczy — tam poziomy na lokację są
+średnią z całej sesji, a tempo kroku ma własny zapisany zapas.
+
 ## Zapamiętana stawka regeneracji (1.0.18)
 
 Przywrócony pomiar nie startuje od zera. Silnik zapamiętuje ostatnią
