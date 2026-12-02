@@ -113,3 +113,40 @@ test("tempo biezace: reset czysci", () => {
   p.reset();
   assert.equal(p.currentSeconds(), null);
 });
+
+test("tempo biezace: stanie - czas od ostatniego kroku 1:1", () => {
+  const clock = new ManualClock(0);
+  const p = new PaceTracker(() => clock.now());
+  p.noteMove(); // t=0
+  clock.advance(700);
+  p.noteMove(); // t=700
+  clock.advance(700);
+  p.noteMove(); // t=1400 - bieg ~0.7 s/krok
+  clock.advance(2000); // stanie 2 s, czastkowy 2000 > 2x700
+  assert.equal(p.currentSeconds(), 2); // czysty czas stania, nie srednia
+  clock.advance(3000); // stanie 5 s
+  assert.equal(p.currentSeconds(), 5);
+});
+
+test("tempo biezace: zwalnianie w biegu nadal daje srednia", () => {
+  const clock = new ManualClock(0);
+  const p = new PaceTracker(() => clock.now());
+  p.noteMove(); // t=0
+  clock.advance(700);
+  p.noteMove(); // t=700
+  clock.advance(700);
+  p.noteMove(); // t=1400
+  clock.advance(1000); // czastkowy 1000 < 2x700 - jeszcze bieg
+  const v = p.currentSeconds();
+  assert.ok(v !== null && Math.abs(v - (1000 + 700 + 700) / 3 / 1000) < 1e-9);
+});
+
+test("tempo biezace: marsz z dlugimi odstepami - stanie od progu", () => {
+  const clock = new ManualClock(0);
+  const p = new PaceTracker(() => clock.now());
+  p.noteMove(); // t=0
+  clock.advance(3000);
+  p.noteMove(); // t=3000 - marsz ~3 s/krok
+  clock.advance(7000); // stanie 7 s, czastkowy 7000 > 2x3000
+  assert.equal(p.currentSeconds(), 7);
+});

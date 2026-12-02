@@ -98,8 +98,8 @@ export class WidgetView {
 
     this.foot = document.createElement("div");
     this.foot.className = "arkbieg-widget__foot";
-    this.foot.style.color = "var(--popup-text-faint)";
-    this.foot.style.fontSize = "11px";
+    this.foot.style.color = "var(--popup-text)";
+    this.foot.style.fontSize = "12px";
     this.element.appendChild(this.foot);
   }
 

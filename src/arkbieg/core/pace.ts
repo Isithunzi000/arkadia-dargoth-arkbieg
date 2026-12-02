@@ -76,6 +76,15 @@ export class PaceTracker {
     for (let i = n - 1; i >= 1 && parts.length < 3; i--) {
       parts.push(this.stamps[i] - this.stamps[i - 1]);
     }
+    // Stanie: gdy odstep czastkowy wyraznie przekracza dotychczasowe tempo
+    // (> 2x sredniej pelnych odstepow), pokazujemy czysty czas od ostatniego
+    // kroku - rosnie 1:1 co sekunde i od razu wiadomo, ze sie stoi. Bieg
+    // i plynnie zwalnianie zostaja przy sredniej z 3 odstepow.
+    const fullGaps = parts.slice(1);
+    if (fullGaps.length > 0) {
+      const avgFull = fullGaps.reduce((a, b) => a + b, 0) / fullGaps.length;
+      if (partial > 2 * avgFull) return partial / 1000;
+    }
     const sum = parts.reduce((a, b) => a + b, 0);
     return sum / parts.length / 1000;
   }

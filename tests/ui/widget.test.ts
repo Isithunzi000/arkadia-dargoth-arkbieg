@@ -141,3 +141,14 @@ test("widzet: brak pomiarow - jawny komunikat w stopce", () => {
   const foot = w.element.querySelector(".arkbieg-widget__foot");
   assert.equal(foot?.textContent, "Tempo: brak pomiarów");
 });
+
+test("widzet: stopka tempa w kolorze i rozmiarze naglowka", () => {
+  const w = new WidgetView();
+  w.update(
+    { level: 7, trend: "rising", prediction: RISE_MOTION, history: [], paceSeconds: 1.8 },
+    NOW,
+  );
+  const foot = w.element.querySelector(".arkbieg-widget__foot") as HTMLElement;
+  assert.equal(foot.style.color, "var(--popup-text)");
+  assert.equal(foot.style.fontSize, "12px");
+});
