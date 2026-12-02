@@ -37,19 +37,20 @@ test("okno: wiersze ustawien z etykietami i zakresami", () => {
     (n) => n.textContent,
   );
   assert.ok(labels.includes("Ostrzegaj od poziomu"));
-  assert.ok(labels.includes("Jak długo liczyć ruch po zatrzymaniu"));
-  assert.ok(labels.includes("Jak długo uśredniać odczyt w bezruchu"));
+  assert.ok(labels.includes("Pomiar zmian w bezruchu"));
   assert.ok(labels.includes("Ukrywaj wskaźnik w pełni wypoczęty"));
+  // zero śladów po ustawieniach wycofanych do stałych wewnętrznych
+  assert.equal(labels.includes("Jak długo liczyć ruch po zatrzymaniu"), false);
+  assert.equal(labels.includes("Jak długo uśredniać odczyt regeneracji"), false);
   const html = win.element.innerHTML;
   assert.ok(html.includes("dozwolone: 3–8"));
-  assert.ok(html.includes("dozwolone: 5–60 s (co 5 s)"));
-  assert.ok(html.includes("dozwolone: automatycznie lub 15–120 s (co 5 s)"));
+  assert.ok(html.includes("dozwolone: automatycznie lub 30–120 s (co 5 s)"));
 });
 
 test("okno: uklad wierszy - etykieta nad kontrolkami, bez rozciagania", () => {
   const { win } = setup();
   const stepRows = win.element.querySelectorAll(".arkbieg-row--step");
-  assert.equal(stepRows.length, 4);
+  assert.equal(stepRows.length, 2);
   for (const r of Array.from(stepRows)) {
     const row = r as HTMLElement;
     assert.equal(row.style.flexDirection, "column"); // etykieta nad kontrolkami
@@ -77,7 +78,7 @@ test("okno: wartosci krokowe renderowane z jednostkami", () => {
   const vals = Array.from(win.element.querySelectorAll(".arkbieg-step__val")).map(
     (n) => n.textContent,
   );
-  assert.deepEqual(vals, ["6/9", "20 s", "auto", "auto"]);
+  assert.deepEqual(vals, ["6/9", "auto"]);
 });
 
 test("okno: przelaczanie zakladek", () => {
@@ -97,11 +98,11 @@ test("okno: strzalki krokowe zmieniaja wartosc i wolaja callback", () => {
   assert.equal(changed.length, 1);
   const s = changed[0] as { warningLevel: number };
   assert.equal(s.warningLevel, 7);
-  // drugi wiersz - histereza ruchu o krok 5 s
+  // drugi wiersz - pomiar zmian w bezruchu, auto -> + daje minimum 30 s
   const row2 = win.element.querySelectorAll(".arkbieg-row")[1];
   (row2.querySelector("[data-dir='+']") as HTMLElement).click();
-  const s2 = changed[1] as { histMs: number };
-  assert.equal(s2.histMs, 25_000);
+  const s2 = changed[1] as { restMs: number | "auto" };
+  assert.equal(s2.restMs, 30_000);
 });
 
 test("okno: zaciskanie krokow do zakresow", () => {
@@ -218,59 +219,51 @@ test("okno: tempo kroku w statystykach", () => {
 
 test("okno: tooltipy podpiete dla wierszy ustawien", () => {
   const { win, tooltips } = setup();
-  assert.ok(tooltips.length >= 5); // 4 wiersze krokowe + 1 checkbox
+  assert.ok(tooltips.length >= 3); // 2 wiersze krokowe + 1 checkbox
   const cards = tooltips.map((t) => t.card) as { click?: string }[];
   assert.ok(cards.every((c) => c !== null && c !== undefined));
 });
 
-test("okno: wiersz ustawienia pomiaru regeneracji", () => {
+test("okno: jeden wiersz pomiaru zmian w bezruchu (auto lub 30-120 s)", () => {
   const { win } = setup();
   const labels = Array.from(win.element.querySelectorAll(".arkbieg-row__label")).map(
     (n) => n.textContent,
   );
-  assert.ok(labels.includes("Jak długo uśredniać odczyt regeneracji"));
+  assert.equal(labels.filter((l) => l === "Pomiar zmian w bezruchu").length, 1);
   const html = win.element.innerHTML;
   assert.ok(html.includes("dozwolone: automatycznie lub 30–120 s (co 5 s)"));
 });
 
-test("okno: czwarty wiersz krokowy z domyslnym automatycznym pomiarem", () => {
+test("okno: dwa wiersze krokowe z domyslnym automatycznym pomiarem", () => {
   const { win } = setup();
   const stepRows = win.element.querySelectorAll(".arkbieg-row--step");
-  assert.equal(stepRows.length, 4);
+  assert.equal(stepRows.length, 2);
   const vals = Array.from(win.element.querySelectorAll(".arkbieg-step__val")).map(
     (n) => n.textContent,
   );
-  assert.deepEqual(vals, ["6/9", "20 s", "auto", "auto"]);
+  assert.deepEqual(vals, ["6/9", "auto"]);
 });
 
-test("okno: stepper automatycznego okna - cykl auto -> min -> ... -> max -> auto", () => {
+test("okno: stepper pomiaru w bezruchu - cykl auto -> min -> ... -> max -> auto", () => {
   const { win, changed } = setup();
-  const row = win.element.querySelectorAll(".arkbieg-row")[2]; // uśrednianie w bezruchu
+  const row = win.element.querySelectorAll(".arkbieg-row")[1]; // pomiar zmian w bezruchu
   const right = row.querySelector("[data-dir='+']") as HTMLElement;
   const left = row.querySelector("[data-dir='-']") as HTMLElement;
-  right.click(); // auto -> minimum 15 s
-  assert.equal((changed[0] as { smoothMs: unknown }).smoothMs, 15_000);
-  left.click(); // 15 s -> auto
-  assert.equal((changed[1] as { smoothMs: unknown }).smoothMs, "auto");
-  left.click(); // auto -> maksimum 120 s
-  assert.equal((changed[2] as { smoothMs: unknown }).smoothMs, 120_000);
-  right.click(); // 120 s -> auto
-  assert.equal((changed[3] as { smoothMs: unknown }).smoothMs, "auto");
-});
-
-test("okno: stepper regeneracji zaczyna od 30 s", () => {
-  const { win, changed } = setup();
-  const row = win.element.querySelectorAll(".arkbieg-row")[3]; // regeneracja
-  const right = row.querySelector("[data-dir='+']") as HTMLElement;
   right.click(); // auto -> minimum 30 s
-  assert.equal((changed[0] as { recoveryMs: unknown }).recoveryMs, 30_000);
+  assert.equal((changed[0] as { restMs: unknown }).restMs, 30_000);
+  left.click(); // 30 s -> auto
+  assert.equal((changed[1] as { restMs: unknown }).restMs, "auto");
+  left.click(); // auto -> maksimum 120 s
+  assert.equal((changed[2] as { restMs: unknown }).restMs, 120_000);
+  right.click(); // 120 s -> auto
+  assert.equal((changed[3] as { restMs: unknown }).restMs, "auto");
 });
 
 test("okno: odswiezenie wartosci z zewnatrz pokazuje auto i liczby", () => {
   const { win } = setup();
-  win.updateSettings({ ...DEFAULT_SETTINGS, smoothMs: 80_000 });
+  win.updateSettings({ ...DEFAULT_SETTINGS, restMs: 80_000 });
   const vals = Array.from(win.element.querySelectorAll(".arkbieg-step__val")).map(
     (n) => n.textContent,
   );
-  assert.deepEqual(vals, ["6/9", "20 s", "80 s", "auto"]);
+  assert.deepEqual(vals, ["6/9", "80 s"]);
 });

@@ -2,7 +2,9 @@
 // mapMove) z okna czasowego. Bez wzorców tekstowych — mapMove strzela
 // dokładnie raz na wejście na lokację (PositionTracker w kliencie).
 const DEFAULT_WINDOW_MS = 45_000;
-const DEFAULT_MAX_SAMPLES = 200;
+// Limit próbek współpracuje z oknem 45 s; stała wewnętrzna (było
+// ustawieniem-widmem bez kontrolki w UI).
+const DEFAULT_MAX_SAMPLES = 60;
 // Powyżej tego czasu od ostatniego ruchu tempo bieżące gaśnie.
 const CURRENT_STALE_MS = 15_000;
 
@@ -69,6 +71,27 @@ export class PaceTracker {
 
   secondsPerLocation(): number | null {
     return this.windowStats()?.medianSeconds ?? null;
+  }
+
+  // Czy była przynajmniej jedna para ruchów (do pokazywania jawnego
+  // stanu "—" zamiast znikającego segmentu tempa).
+  hasSamples(): boolean {
+    return this.stamps.length >= 2;
+  }
+
+  // Jedyne źródło prawdy o postoju (<= 2.5 s od ostatniego kroku).
+  // Bez górnej granicy: postój dłuższy niż 15 s to nadal postój, tylko
+  // tempo bieżące wygasło. Bez próbek = brak podstaw do oceny.
+  isStanding(): boolean {
+    const n = this.stamps.length;
+    if (n < 2) return false;
+    const partial = this.nowFn() - this.stamps[n - 1];
+    const win = this.windowStats();
+    const thresholdMs =
+      win === null
+        ? 2_500
+        : Math.min(2_500, Math.max(1_200, 2 * win.medianSeconds * 1000));
+    return partial > thresholdMs;
   }
 
   // Bieżące tempo kroku, dwa stany. STANIE: próg z mediana okna 45 s

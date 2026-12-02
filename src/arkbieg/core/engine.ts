@@ -13,8 +13,8 @@ export type WindowSetting = number | "auto";
 const AUTO_LOOKBACK_MS = 120_000;
 const AUTO_K = 4;
 const AUTO_MAX_MS = 120_000;
-const AUTO_SMOOTH_FLOOR_MS = 45_000;
-const AUTO_RECOVERY_FLOOR_MS = 60_000;
+// Jedna podłoga dla jedynego okna pomiaru zmian w bezruchu.
+const AUTO_REST_FLOOR_MS = 45_000;
 
 export interface EngineStats {
   moves: number;
@@ -47,15 +47,16 @@ function median(sortedAsc: readonly number[]): number {
 export class FatigueEngine {
   private readonly clock: Clock;
   private readonly getHistMs: () => number;
-  private readonly getSmoothMs: () => WindowSetting;
-  private readonly getRecoveryMs: () => WindowSetting;
+  private readonly getRestMs: () => WindowSetting;
+  // Zewnętrzne źródło postoju (detektor tempa) — kierunek i tryb
+  // reagują na postój od razu, nie po oczekiwaniu na zdarzenie GMCP.
+  private readonly standingFn: () => boolean;
 
   private curLevel = 0;
   private hasLevel = false;
-  // Poziom zmęczenia z początku bieżącego odcinka ruchu — punkt
-  // odniesienia trendu w trybie ruchowym (pierwszy krok po przerwie
-  // >= histMs albo pierwszy krok w ogóle).
-  private burstStartLevel: number | null = null;
+  // Poziom z chwili wejścia w postój — granica uczciwości kierunku:
+  // wzrost powyżej niej w trakcie postoju = narastanie, nie regeneracja.
+  private standLevel: number | null = null;
 
   get level(): number {
     return this.curLevel;
@@ -83,23 +84,17 @@ export class FatigueEngine {
 
   constructor(opts: {
     clock: Clock;
-    histMs: number | (() => number);
-    smoothMs: WindowSetting | (() => WindowSetting);
-    // Osobne, zwykle dłuższe okno pomiaru tempa regeneracji; brak =
-    // zgodność wsteczna (to samo okno co wygładzanie).
-    recoveryMs?: WindowSetting | (() => WindowSetting);
+    histMs?: number | (() => number);
+    // Jedyne okno pomiaru zmian w bezruchu (narastanie i regeneracja).
+    restMs?: WindowSetting | (() => WindowSetting);
+    standing?: () => boolean;
   }) {
     this.clock = opts.clock;
-    const histMs = opts.histMs;
-    const smoothMs = opts.smoothMs;
-    this.getHistMs = typeof histMs === "function" ? histMs : () => histMs as number;
-    this.getSmoothMs = typeof smoothMs === "function" ? smoothMs : () => smoothMs;
-    this.getRecoveryMs =
-      opts.recoveryMs === undefined
-        ? this.getSmoothMs
-        : typeof opts.recoveryMs === "function"
-          ? opts.recoveryMs
-          : () => opts.recoveryMs as WindowSetting;
+    const histMs = opts.histMs ?? 20_000;
+    const restMs = opts.restMs ?? "auto";
+    this.getHistMs = typeof histMs === "function" ? histMs : () => histMs;
+    this.getRestMs = typeof restMs === "function" ? restMs : () => restMs;
+    this.standingFn = opts.standing ?? (() => false);
     this.lastTickMs = opts.clock.now();
   }
 
@@ -125,12 +120,8 @@ export class FatigueEngine {
     return Math.min(AUTO_MAX_MS, Math.max(floorMs, AUTO_K * gap));
   }
 
-  private effSmoothMs(): number {
-    return this.effectiveWindowMs(this.getSmoothMs(), AUTO_SMOOTH_FLOOR_MS);
-  }
-
-  private effRecoveryMs(): number {
-    return this.effectiveWindowMs(this.getRecoveryMs(), AUTO_RECOVERY_FLOOR_MS);
+  private effRestMs(): number {
+    return this.effectiveWindowMs(this.getRestMs(), AUTO_REST_FLOOR_MS);
   }
 
   // Akumulacja czasu od ostatniego ticku: histogram poziomów, sesja,
@@ -179,7 +170,7 @@ export class FatigueEngine {
     this.movesSinceSet = 0;
     // zdarzenia starsze niż dowolne używane okno nie wpłyną już na
     // wyniki; 120 s to horyzont mediany odstępów dla okna "auto"
-    const cutoff = this.clock.now() - Math.max(AUTO_LOOKBACK_MS, this.effSmoothMs(), this.effRecoveryMs());
+    const cutoff = this.clock.now() - Math.max(AUTO_LOOKBACK_MS, this.effRestMs());
     while (this.history.length > 2 && this.history[0].t < cutoff) {
       this.history.shift();
     }
@@ -187,15 +178,9 @@ export class FatigueEngine {
 
   noteMapMove(): void {
     this.settle();
-    const now = this.clock.now();
-    // nowy odcinek ruchu: pierwszy krok po przerwie >= histMs (albo
-    // pierwszy krok w ogóle) — punkt odniesienia trendu w ruchu
-    if (this.lastMoveMs === null || now - this.lastMoveMs >= this.getHistMs()) {
-      this.burstStartLevel = this.hasLevel ? this.curLevel : null;
-    }
     this.moves++;
     this.movesSinceSet++;
-    this.lastMoveMs = now;
+    this.lastMoveMs = this.clock.now();
   }
 
   noteBlockedMove(): void {
@@ -209,13 +194,23 @@ export class FatigueEngine {
     return this.clock.now() - this.lastMoveMs < this.getHistMs() ? "motion" : "stationary";
   }
 
-  // Kierunek z filtra alfa-beta: łapie prawdziwą zmianę po 1 przejściu
-  // (zamiast czekać na wypełnienie okna) i mniej drga niż reguła
-  // pierwszy/ostatni. Dno i sufit skali stabilne jak w trend().
+  // Kierunek. Postój (z zewnętrznego detektora tempa) przy poziomie 1-8
+  // = regeneracja od razu — nie trzeba czekać na pierwszy spadek GMCP
+  // (zmierzone ~10 s/poziom); reguła dna i sufitu nadal zamyka kierunek.
+  // Wyjątek uczciwości: gdy od początku postoju poziom UROŚL (narastanie
+  // w bezruchu), kierunek rośnie — nie wolno pokazywać spadku wbrew GMCP.
+  // W ruchu: filtr alfa-beta — łapie prawdziwą zmianę po 1 przejściu
+  // i mniej drga niż reguła pierwszy/ostatni z okna czasowego.
   filteredTrend(): Trend {
     this.settle();
     if (!this.hasLevel) return "stable";
     if (this.curLevel <= 0 || this.curLevel >= 9) return "stable";
+    if (this.standingFn()) {
+      if (this.standLevel === null) this.standLevel = this.curLevel;
+      if (this.curLevel > this.standLevel) return "rising";
+      return "falling";
+    }
+    this.standLevel = null;
     const eps = 1 / 45_000; // wolniej niż 1 poziom na 45 s = stabilny
     const rate = this.filter.ratePerMs();
     if (rate > eps) return "rising";
@@ -223,37 +218,13 @@ export class FatigueEngine {
     return "stable";
   }
 
-  trend(): Trend {
-    this.settle();
-    // Dno i sufit skali zamykają kierunek: niżej niż 0 i wyżej niż 9
-    // się nie da, więc spadek przy zerze czy wzrost przy dziewiątce
-    // to kierunek stabilny (wskaźnik znika przy pełnym wypoczęciu).
-    if (this.hasLevel && (this.curLevel <= 0 || this.curLevel >= 9)) return "stable";
-    // W ruchu trend liczy się od początku bieżącego odcinka ruchu —
-    // surowe okno czasowe sięgałoby jeszcze do odpoczynku sprzed biegu
-    // i zgłaszało fałszywy kierunek.
-    if (this.workMode() === "motion" && this.burstStartLevel !== null && this.hasLevel) {
-      if (this.curLevel > this.burstStartLevel) return "rising";
-      if (this.curLevel < this.burstStartLevel) return "falling";
-      return "stable";
-    }
-    const now = this.clock.now();
-    const inWindow = this.history.filter((h) => now - h.t <= this.effSmoothMs());
-    if (inWindow.length < 2) return "stable";
-    const first = inWindow[0].level;
-    const last = inWindow[inWindow.length - 1].level;
-    if (last > first) return "rising";
-    if (last < first) return "falling";
-    return "stable";
-  }
-
-  // Zmierzone sekundy na poziom spadku (bezruchowe spadki, osobne okno
-  // pomiaru — zwykle dłuższe niż okno wygładzania, bo spadki są rzadsze).
+  // Zmierzone sekundy na poziom spadku (bezruchowe spadki, okno pomiaru
+  // zmian w bezruchu — wspólne z narastaniem).
   recoverySecondsPerLevel(): number | null {
     this.settle();
     const intervals: number[] = [];
     const now = this.clock.now();
-    const window = this.effRecoveryMs();
+    const window = this.effRestMs();
     for (let i = 1; i < this.history.length; i++) {
       const a = this.history[i - 1];
       const b = this.history[i];
@@ -267,7 +238,8 @@ export class FatigueEngine {
     return median([...intervals].sort((x, y) => x - y));
   }
 
-  // Zmierzone sekundy na poziom wzrostu bez ruchu (okno wygładzania).
+  // Zmierzone sekundy na poziom wzrostu bez ruchu (okno pomiaru
+  // zmian w bezruchu — wspólne z regeneracją).
   risingSecondsPerLevel(): number | null {
     this.settle();
     const intervals: number[] = [];
@@ -275,7 +247,7 @@ export class FatigueEngine {
     for (let i = 1; i < this.history.length; i++) {
       const a = this.history[i - 1];
       const b = this.history[i];
-      if (now - b.t > this.effSmoothMs()) continue;
+      if (now - b.t > this.effRestMs()) continue;
       if (b.moves !== 0) continue;
       const rise = b.level - a.level;
       if (rise <= 0) continue;
@@ -317,7 +289,7 @@ export class FatigueEngine {
   reset(): void {
     this.curLevel = 0;
     this.hasLevel = false;
-    this.burstStartLevel = null;
+    this.standLevel = null;
     this.history = [];
     this.motionSamples = [];
     this.levelChanges = 0;

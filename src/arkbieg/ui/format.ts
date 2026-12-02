@@ -57,7 +57,7 @@ export function predictionText(prediction: Prediction): string {
     case "rise-stationary":
       return `za ${formatDuration(prediction.secToBlock)}: całkowicie wycieńczony`;
     case "recovery":
-      if (prediction.secToFull === null) return "regeneracja";
+      if (prediction.secToFull === null) return "regeneracja (brak pomiaru)";
       return `za ${formatDuration(prediction.secToFull)}: w pełni wypoczęty`;
     default:
       return "";
@@ -75,6 +75,8 @@ export interface ChipTextInput {
   prediction: Prediction;
   /** bieżące tempo kroku (sekundy); null = bez segmentu tempa */
   paceSeconds?: number | null;
+  /** czy były ruchy w tej sesji; przy wygasłym tempie pokazuje "—" */
+  hasPace?: boolean;
 }
 
 // "(7/9) · 1,8 s/krok · za ~12 lokacji (~40 s): wycieńczony (8/9)" —
@@ -86,7 +88,9 @@ export function chipText(input: ChipTextInput): string {
   const pace =
     input.paceSeconds !== null && input.paceSeconds !== undefined
       ? ` · ${formatPaceSeconds(input.paceSeconds)}`
-      : "";
+      : input.hasPace
+        ? " · —"
+        : "";
   const tail = predictionText(input.prediction);
   return tail ? `${head}${pace} · ${tail}` : head + pace;
 }

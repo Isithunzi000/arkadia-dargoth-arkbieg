@@ -175,7 +175,7 @@ async function setup(startMs = 0, opts: { legacyTooltip?: boolean } = {}) {
 test("integracja: metadane pluginu", async () => {
   const { info } = await setup();
   assert.equal(info.name, "ArkBieg");
-  assert.equal(info.version, "1.0.13");
+  assert.equal(info.version, "1.0.14");
 });
 
 test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
@@ -187,17 +187,16 @@ test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
 test("integracja: pelny scenariusz sesji - ruch, tempo, wzrost, blokada", async () => {
   const { api, footer, clock, widget, popup } = await setup();
   const room = (x: number) => ({ map: { x, y: 0, z: 0 } });
-  // kroki potwierdzane zmiana lokacji — tempo z odstepow mapMove
-  (api as any).events.emit("mapMove", {});
-  (api as any).events.emit("gmcp.room.info", room(1));
-  clock.advance(5000);
-  (api as any).events.emit("mapMove", {});
-  (api as any).events.emit("gmcp.room.info", room(2));
-  clock.advance(5000);
-  (api as any).events.emit("mapMove", {});
-  (api as any).events.emit("gmcp.room.info", room(3));
-  (api as any).events.emit("gmcp.char.state", { fatigue: 4 });
-  clock.advance(5000);
+  // kroki potwierdzane zmiana lokacji — tempo z odstepow mapMove;
+  // 0.7 s/krok jak w pomiarach z logow (detektor postoju nie reaguje)
+  const step = (x: number) => {
+    (api as any).events.emit("mapMove", {});
+    (api as any).events.emit("gmcp.room.info", room(x));
+    clock.advance(700);
+  };
+  for (let i = 1; i <= 7; i++) step(i);
+  (api as any).events.emit("gmcp.char.state", { fatigue: 4 }); // 1 poziom / 7 krokow
+  for (let i = 8; i <= 14; i++) step(i);
   (api as any).events.emit("gmcp.char.state", { fatigue: 5 });
   const val = footer.element?.querySelector(".chip__val");
   assert.ok(val?.textContent?.startsWith("(5/9)"));
@@ -205,7 +204,7 @@ test("integracja: pelny scenariusz sesji - ruch, tempo, wzrost, blokada", async 
   assert.ok(predChip?.textContent?.includes("za ~")); // slowna predykcja
   // zablokowany ruch: proba bez zmiany lokacji
   (api as any).events.emit("mapMove", {});
-  (api as any).events.emit("gmcp.room.info", room(3)); // ta sama lokacja
+  (api as any).events.emit("gmcp.room.info", room(14)); // ta sama lokacja
   const winEl = (popup.cfg as any).createContent() as HTMLElement;
   const row = Array.from(winEl.querySelectorAll(".arkbieg-stat")).find((r) =>
     (r.textContent ?? "").includes("Zablokowane próby ruchu"),

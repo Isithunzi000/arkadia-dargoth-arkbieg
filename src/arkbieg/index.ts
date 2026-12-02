@@ -46,13 +46,12 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
   const store = new SettingsStore(api.storage.character);
   let settings = store.load();
 
+  const tracker = new PaceTracker(() => clock.now());
   const engine = new FatigueEngine({
     clock,
-    histMs: () => settings.histMs,
-    smoothMs: () => settings.smoothMs,
-    recoveryMs: () => settings.recoveryMs,
+    restMs: () => settings.restMs,
+    standing: () => tracker.isStanding(),
   });
-  const tracker = new PaceTracker(() => clock.now(), { maxSamples: settings.paceSamples });
   const blockTracker = new BlockTracker(() => clock.now());
   const livePredict = new LivePredictor();
   let savedPace = store.loadPace();
@@ -122,13 +121,21 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
 
   let popupHandle: { open(): Promise<void>; close(): void } | null = null;
 
+  // Tryb widoczny w UI z detektora postoju (<= 2.5 s od ostatniego
+  // kroku), nie z histerezy ruchu; bez próbek ruchu = bezruch (świeża
+  // sesja). Jedna definicja postoju dla kierunku, predykcji i chipu.
+  function uiMode(): "motion" | "stationary" {
+    if (!tracker.hasSamples()) return "stationary";
+    return tracker.isStanding() ? "stationary" : "motion";
+  }
+
   function computePrediction(): Prediction {
     // żywa prognoza: zakotwiczona w czasie, odlicza co sekundę; każdy
     // nowy odczyt GMCP albo zmiana współczynnika zakotwicza od nowa
     return livePredict.update({
       level: engine.level,
       trend: engine.filteredTrend(),
-      mode: engine.workMode(),
+      mode: uiMode(),
       levelsPerLoc: engine.motionLevelsPerLocation(),
       secPerLoc: tracker.secondsPerLocation() ?? savedPace?.medianSeconds ?? null,
       riseSecPerLevel: engine.risingSecondsPerLevel(),
@@ -169,11 +176,12 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     chip.update({
       level: engine.level,
       trend: engine.filteredTrend(),
-      mode: engine.workMode(),
+      mode: uiMode(),
       prediction,
       warningLevel: settings.warningLevel,
       hideChipAtRest: settings.hideChipAtRest,
       paceSeconds: tracker.currentSeconds(),
+      hasPace: tracker.hasSamples(),
     });
     // Klient renderuje zawartosc stopki i widzetu z chwili rejestracji;
     // kazda pozniejsza zmiana musi isc przez uchwyt (setContent/setVisible),

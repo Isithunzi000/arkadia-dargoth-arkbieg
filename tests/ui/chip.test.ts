@@ -226,3 +226,29 @@ test("chip: tekst predykcji regeneracji zielony, wyczerpania czerwony", () => {
   c.update({ level: 3, trend: "rising", mode: "motion", prediction: { kind: "rise-motion", locToBlock: 5, secToBlock: 30_000 }, warningLevel: 7, hideChipAtRest: false });
   assert.equal(pred.style.color, "var(--popup-danger-light)");
 });
+
+test("chip: wygasle tempo po postoju - myslnik zamiast pustki", () => {
+  const view = new ChipView(() => undefined);
+  view.update({
+    level: 5, trend: "falling", mode: "stationary",
+    prediction: { kind: "recovery", secToFull: null },
+    warningLevel: 6, hideChipAtRest: true,
+    paceSeconds: null, hasPace: true,
+  });
+  const val = view.element.querySelector(".chip__val");
+  assert.equal(val?.textContent, "(5/9) · —");
+  const pred = view.element.querySelector(".arkbieg-chip__pred");
+  assert.equal(pred?.textContent, " · regeneracja (brak pomiaru)");
+});
+
+test("chip: swieza sesja bez ruchow - bez myslnika", () => {
+  const view = new ChipView(() => undefined);
+  view.update({
+    level: 5, trend: "stable", mode: "stationary",
+    prediction: { kind: "none" },
+    warningLevel: 6, hideChipAtRest: true,
+    paceSeconds: null, hasPace: false,
+  });
+  const val = view.element.querySelector(".chip__val");
+  assert.equal(val?.textContent, "(5/9)");
+});

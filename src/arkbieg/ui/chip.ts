@@ -11,6 +11,8 @@ export interface ChipState {
   hideChipAtRest: boolean;
   /** bieżące tempo kroku (sekundy); null = bez segmentu tempa */
   paceSeconds?: number | null;
+  /** czy były ruchy w sesji — wygasłe tempo pokazuje "—" zamiast pustki */
+  hasPace?: boolean;
 }
 
 const TONE_FILL: Record<"ok" | "warn" | "danger", string> = {
@@ -105,6 +107,7 @@ export class ChipView {
       level: state.level,
       prediction: { kind: "none" },
       paceSeconds: state.paceSeconds ?? null,
+      hasPace: state.hasPace ?? false,
     });
     const tail = predictionText(state.prediction);
     this.pred.textContent = tail ? ` · ${tail}` : "";

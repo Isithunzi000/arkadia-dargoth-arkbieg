@@ -1,5 +1,6 @@
 import type { ArkBiegSettings } from "../settings/defaults.js";
 import { RANGES } from "../settings/defaults.js";
+import { PLUGIN_VERSION, PLUGIN_BUILD_DATE } from "../meta.js";
 import type { EngineStats } from "../core/engine.js";
 import { LEVEL_NAMES, trendBand } from "../core/levels.js";
 import type { PaceSample } from "../core/pace.js";
@@ -16,7 +17,7 @@ export type SetTooltipFn = (
 export type WindowTab = "settings" | "stats";
 
 interface StepRowDef {
-  key: "warningLevel" | "histMs" | "smoothMs" | "recoveryMs";
+  key: "warningLevel" | "restMs";
   label: string;
   min: number;
   max: number;
@@ -43,42 +44,17 @@ const STEP_ROWS: StepRowDef[] = [
       "Od tego poziomu wskaźnik w stopce będzie oznaczony na żółto. Aktualny poziom zmęczenia zawsze widać też na znaczniku ZM w stopce klienta.",
   },
   {
-    key: "histMs",
-    label: "Jak długo liczyć ruch po zatrzymaniu",
-    min: RANGES.histMs.min,
-    max: RANGES.histMs.max,
-    step: RANGES.histMs.step,
-    format: (v) => `${(v as number) / 1000} s`,
-    unit: "",
-    hint: "dozwolone: 5–60 s (co 5 s)",
-    tooltip:
-      "Przez jaki czas po ostatnim kroku plugin jeszcze traktuje Cię jako idącego. Krócej — szybsza reakcja na postój, dłużej — spokojniejszy odczyt przy krótkich zatrzymaniach.",
-  },
-  {
-    key: "smoothMs",
-    label: "Jak długo uśredniać odczyt w bezruchu",
-    min: RANGES.smoothMs.min,
-    max: RANGES.smoothMs.max,
-    step: RANGES.smoothMs.step,
-    allowAuto: true,
-    format: (v) => (v === "auto" ? "auto" : `${v / 1000} s`),
-    unit: "",
-    hint: "dozwolone: automatycznie lub 15–120 s (co 5 s)",
-    tooltip:
-      'Przez jaki czas plugin uśrednia zmiany zmęczenia, gdy stoisz w miejscu. Krócej — szybsza reakcja, dłużej — spokojniejszy odczyt. "Automatycznie" — plugin sam dopasowuje długość okna do tego, jak szybko zmienia się zmęczenie.',
-  },
-  {
-    key: "recoveryMs",
-    label: "Jak długo uśredniać odczyt regeneracji",
-    min: RANGES.recoveryMs.min,
-    max: RANGES.recoveryMs.max,
-    step: RANGES.recoveryMs.step,
+    key: "restMs",
+    label: "Pomiar zmian w bezruchu",
+    min: RANGES.restMs.min,
+    max: RANGES.restMs.max,
+    step: RANGES.restMs.step,
     allowAuto: true,
     format: (v) => (v === "auto" ? "auto" : `${v / 1000} s`),
     unit: "",
     hint: "dozwolone: automatycznie lub 30–120 s (co 5 s)",
     tooltip:
-      'Przez jaki czas plugin mierzy tempo regeneracji przy spadku zmęczenia. Krócej — szybsza reakcja na zmianę tempa, dłużej — spokojniejszy odczyt. "Automatycznie" — plugin sam dopasowuje długość okna do tego, jak szybko zmienia się zmęczenie.',
+      'Przez jaki czas plugin mierzy tempo zmian zmęczenia, gdy stoisz w miejscu: narastanie i regenerację. Krócej — szybsza reakcja na zmianę tempa, dłużej — spokojniejszy odczyt. "Automatycznie" — plugin sam dopasowuje długość okna do tego, jak szybko zmienia się zmęczenie.',
   },
 ];
 
@@ -210,7 +186,25 @@ export class ArkBiegWindow {
 
     panel.appendChild(this.buildWidgetInfo());
     panel.appendChild(this.buildLegend());
+    panel.appendChild(this.buildVersionFooter());
     return panel;
+  }
+
+  // Stopka wersji na końcu każdej zakładki — jedna konwencja z ArkMailem:
+  // mały przygaszony tekst, wersja i data buildu, zawija się bez przycinania.
+  private buildVersionFooter(): HTMLElement {
+    const footer = document.createElement("div");
+    footer.className = "arkbieg-version-footer";
+    footer.style.flex = "0 0 auto";
+    footer.style.minWidth = "0";
+    footer.style.maxWidth = "100%";
+    footer.style.overflowWrap = "anywhere";
+    footer.style.color = "var(--popup-text-faint)";
+    footer.style.fontSize = "calc(11px * var(--window-font-scale, 1))";
+    footer.style.lineHeight = "1.3";
+    footer.style.textAlign = "right";
+    footer.textContent = `v${PLUGIN_VERSION} | ${PLUGIN_BUILD_DATE}`;
+    return footer;
   }
 
   private rowShell(
@@ -368,7 +362,6 @@ export class ArkBiegWindow {
   private buildStatsPanel(): HTMLElement {
     const panel = document.createElement("div");
     panel.setAttribute("role", "tabpanel");
-
     const defs: { key: string; label: string; build(s: EngineStats): string }[] = [
       { key: "session", label: "Czas sesji", build: (s) => formatClock(s.sessionMs) },
       { key: "moves", label: "Pokonane lokacje", build: (s) => `${s.moves}` },
@@ -416,6 +409,7 @@ export class ArkBiegWindow {
     this.paceList = document.createElement("div");
     this.paceList.className = "arkbieg-pace";
     panel.appendChild(this.paceList);
+    panel.appendChild(this.buildVersionFooter());
     return panel;
   }
 

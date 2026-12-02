@@ -165,3 +165,24 @@ test("kolory: predykcja wzrostu czerwona, regeneracji zielona", () => {
   );
   assert.equal(predictionColor({ kind: "none" }), "var(--popup-text)");
 });
+
+test("predykcja: regeneracja bez zmierzonego tempa - jawny brak pomiaru", () => {
+  const p: Prediction = { kind: "recovery", secToFull: null };
+  assert.equal(predictionText(p), "regeneracja (brak pomiaru)");
+});
+
+test("chip: wygasle tempo po postoju pokazuje myslnik, nie pustke", () => {
+  // tempo null (>15 s bez ruchu), ale byly ruchy - jawny stan zamiast
+  // znikajacego segmentu
+  assert.equal(
+    chipText({ level: 5, prediction: { kind: "none" }, paceSeconds: null, hasPace: true }),
+    "(5/9) · —",
+  );
+});
+
+test("chip: swieza sesja bez ruchow - bez segmentu tempa", () => {
+  assert.equal(
+    chipText({ level: 5, prediction: { kind: "none" }, paceSeconds: null, hasPace: false }),
+    "(5/9)",
+  );
+});

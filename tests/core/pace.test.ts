@@ -181,3 +181,37 @@ test("tempo biezace: sufit progu 2.5 s przy marszu", () => {
   clock.advance(3000); // 5 s od ostatniego kroku - ponad sufit 2.5 s
   assert.equal(p.currentSeconds(), 5);
 });
+
+test("postoj: isStanding false w biegu, true po progu z mediany okna", () => {
+  const clock = new ManualClock(0);
+  const p = new PaceTracker(() => clock.now());
+  for (let i = 0; i < 6; i++) { p.noteMove(); clock.advance(700); } // bieg 0.7 s/krok
+  clock.advance(500); // 0.5 s od kroku - bieg
+  assert.equal(p.isStanding(), false);
+  clock.advance(1000); // 1.5 s od kroku - ponad próg 1.4 s
+  assert.equal(p.isStanding(), true);
+});
+
+test("postoj: isStanding trzyma sie takze po 15 s bez ruchu (nie wraca do biegu)", () => {
+  const clock = new ManualClock(0);
+  const p = new PaceTracker(() => clock.now());
+  for (let i = 0; i < 6; i++) { p.noteMove(); clock.advance(700); }
+  clock.advance(60_000); // dlugi postój - tempo biezace juz wygaslo
+  assert.equal(p.currentSeconds(), null);
+  assert.equal(p.isStanding(), true);
+});
+
+test("postoj: isStanding false bez zadnych ruchow (swieza sesja)", () => {
+  const clock = new ManualClock(0);
+  const p = new PaceTracker(() => clock.now());
+  clock.advance(60_000);
+  assert.equal(p.isStanding(), false);
+  assert.equal(p.hasSamples(), false);
+});
+
+test("postoj: hasSamples true po pierwszej parze ruchow", () => {
+  const clock = new ManualClock(0);
+  const p = new PaceTracker(() => clock.now());
+  p.noteMove(); clock.advance(700); p.noteMove();
+  assert.equal(p.hasSamples(), true);
+});
