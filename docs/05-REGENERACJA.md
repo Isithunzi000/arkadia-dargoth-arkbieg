@@ -98,6 +98,19 @@ Dane operacyjne:
   (np. na żądanie z aliasu) i pokazywać modyfikatory bez modelowania.
   Decyzja na później.
 
+## Zapamiętana stawka regeneracji (1.0.18)
+
+Przywrócony pomiar nie startuje od zera. Silnik zapamiętuje ostatnią
+zmierzoną medianę (w RAM) wraz z chwilą pomiaru:
+
+- Puste okno pomiarowe (krótki bieg po regeneracji) + ostatni pomiar
+  młodszy niż **5 minut** → prognoza korzysta z zapamiętanej stawki.
+- Świeży pomiar zawsze nadpisuje zapamiętaną stawkę.
+- Zapamiętana stawka wygasa po 5 minutach bez pomiaru → „regeneracja
+  (brak pomiaru)" aż do pierwszego spadku poziomu.
+- Zmiana postaci (`reset()`) czyści zapamiętaną stawkę.
+- Wyłącznie RAM — brak zapisu w pamięci trwałej.
+
 ## Wynik analizy — uczciwe podsumowanie
 
 | Hipoteza | Stan |
