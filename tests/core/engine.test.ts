@@ -350,3 +350,40 @@ test("sufit: poziom 9 daje kierunek stabilny", () => {
   engine.setLevel(9);
   assert.equal(engine.trend(), "stable");
 });
+
+test("silnik: filteredTrend wykrywa wzrost po jednym przejsciu", () => {
+  const clock = new ManualClock(0);
+  const e = new FatigueEngine({ clock, histMs: 20_000, smoothMs: 45_000 });
+  e.setLevel(0);
+  clock.advance(10_000);
+  e.setLevel(1);
+  assert.equal(e.filteredTrend(), "rising");
+});
+
+test("silnik: filteredTrend stabilny bez zmian poziomu", () => {
+  const clock = new ManualClock(0);
+  const e = new FatigueEngine({ clock, histMs: 20_000, smoothMs: 45_000 });
+  e.setLevel(5);
+  clock.advance(30_000);
+  assert.equal(e.filteredTrend(), "stable");
+});
+
+test("silnik: filteredTrend spadek po regeneracji", () => {
+  const clock = new ManualClock(0);
+  const e = new FatigueEngine({ clock, histMs: 20_000, smoothMs: 45_000 });
+  e.setLevel(9);
+  clock.advance(10_000);
+  e.setLevel(8);
+  assert.equal(e.filteredTrend(), "falling");
+});
+
+test("silnik: filteredTrend dno i sufit skali stabilne", () => {
+  const clock = new ManualClock(0);
+  const e = new FatigueEngine({ clock, histMs: 20_000, smoothMs: 45_000 });
+  e.setLevel(0);
+  clock.advance(10_000);
+  e.setLevel(1);
+  clock.advance(60_000);
+  e.setLevel(0);
+  assert.equal(e.filteredTrend(), "stable");
+});

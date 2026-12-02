@@ -21,6 +21,9 @@ function medianMs(sortedAsc: readonly number[]): number {
 // Nie zgaduje: brak pary w oknie daje null.
 export class PaceTracker {
   private readonly stamps: number[] = [];
+  // Wygładzanie tempa w biegu: EMA (alfa 0.35) z pełnych odstępów;
+  // mediana okna zostaje dla statystyk i progu stania (M1).
+  private emaMs: number | null = null;
 
   constructor(
     private readonly nowFn: () => number,
@@ -36,7 +39,13 @@ export class PaceTracker {
   }
 
   noteMove(): void {
-    this.stamps.push(this.nowFn());
+    const now = this.nowFn();
+    const n = this.stamps.length;
+    if (n >= 1) {
+      const gap = now - this.stamps[n - 1];
+      this.emaMs = this.emaMs === null ? gap : 0.35 * gap + 0.65 * this.emaMs;
+    }
+    this.stamps.push(now);
     while (this.stamps.length > this.maxSamples()) this.stamps.shift();
   }
 
@@ -62,34 +71,30 @@ export class PaceTracker {
     return this.windowStats()?.medianSeconds ?? null;
   }
 
-  // Bieżące tempo kroku: średnia z ostatnich 3 odstępów, gdzie najnowszy
-  // to odstęp cząstkowy od ostatniego ruchu — rośnie co sekundę, więc
-  // zwalnianie i przyspieszanie widać na żywo. Ponad 15 s bez ruchu =
-  // koniec tempa (zgodne z końcem trybu ruchu). Bez pełnej pary = null.
+  // Bieżące tempo kroku, dwa stany. STANIE: próg z mediana okna 45 s
+  // (odporny na wyhamowanie końcówki biegu) zaciśniętą do [1.2 s, 2.5 s]
+  // — po przekroczeniu pokazywany jest czysty czas od ostatniego kroku,
+  // rosnący 1:1 co sekundę. BIEG: EMA (alfa 0.35) z cząstkowym jako
+  // najświeższą próbką — przyspieszanie i zwalnianie widać na żywo,
+  // jitter wklejek wygładzony. Ponad 15 s bez ruchu = koniec tempa.
   currentSeconds(): number | null {
     const now = this.nowFn();
     const n = this.stamps.length;
     if (n < 2) return null;
     const partial = now - this.stamps[n - 1];
     if (partial > CURRENT_STALE_MS) return null;
-    const parts: number[] = [partial];
-    for (let i = n - 1; i >= 1 && parts.length < 3; i--) {
-      parts.push(this.stamps[i] - this.stamps[i - 1]);
-    }
-    // Stanie: gdy odstep czastkowy wyraznie przekracza dotychczasowe tempo
-    // (> 2x sredniej pelnych odstepow), pokazujemy czysty czas od ostatniego
-    // kroku - rosnie 1:1 co sekunde i od razu wiadomo, ze sie stoi. Bieg
-    // i plynnie zwalnianie zostaja przy sredniej z 3 odstepow.
-    const fullGaps = parts.slice(1);
-    if (fullGaps.length > 0) {
-      const avgFull = fullGaps.reduce((a, b) => a + b, 0) / fullGaps.length;
-      if (partial > 2 * avgFull) return partial / 1000;
-    }
-    const sum = parts.reduce((a, b) => a + b, 0);
-    return sum / parts.length / 1000;
+    const win = this.windowStats();
+    const thresholdMs =
+      win === null
+        ? 2_500
+        : Math.min(2_500, Math.max(1_200, 2 * win.medianSeconds * 1000));
+    if (partial > thresholdMs) return partial / 1000;
+    if (this.emaMs === null) return null;
+    return (0.35 * partial + 0.65 * this.emaMs) / 1000;
   }
 
   reset(): void {
     this.stamps.length = 0;
+    this.emaMs = null;
   }
 }

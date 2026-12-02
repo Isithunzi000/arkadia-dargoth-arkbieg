@@ -1,7 +1,7 @@
 import type { Trend } from "../core/engine.js";
 import type { Prediction } from "../core/prediction.js";
 import { trendBand } from "../core/levels.js";
-import { directionMark, formatPaceSeconds, levelLabel, predictionText } from "./format.js";
+import { directionMark, formatPaceSeconds, levelLabel, predictionText, trendColor, predictionColor } from "./format.js";
 
 export interface HistoryPoint {
   t: number;
@@ -109,9 +109,22 @@ export class WidgetView {
     // widżet niesie historię w histogramie)
     const tail = predictionText(state.prediction);
     const head = levelLabel(state.level);
-    this.head.textContent = tail
-      ? `${directionMark(state.trend)} ${head} · ${tail}`
-      : `${directionMark(state.trend)} ${head}`;
+    // kierunek i predykcja kolorowane ze zmiennych motywu; nazwa poziomu
+    // neutralna — układ tekstowy bez zmian (textContent identyczny)
+    this.head.textContent = "";
+    const dir = document.createElement("span");
+    dir.className = "arkbieg-widget__dir";
+    dir.textContent = directionMark(state.trend);
+    dir.style.color = trendColor(state.trend);
+    const rest = document.createElement("span");
+    rest.textContent = ` ${head}` + (tail ? " · " : "");
+    const pred = document.createElement("span");
+    pred.className = "arkbieg-widget__pred";
+    pred.textContent = tail;
+    pred.style.color = predictionColor(state.prediction);
+    this.head.appendChild(dir);
+    this.head.appendChild(rest);
+    this.head.appendChild(pred);
 
     const pace = state.paceSeconds ?? null;
     this.foot.textContent =

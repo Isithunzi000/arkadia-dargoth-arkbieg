@@ -1,4 +1,5 @@
 import type { Clock } from "./clock.js";
+import { AlphaBetaFilter } from "./levelFilter.js";
 
 export type WorkMode = "motion" | "stationary";
 export type Trend = "rising" | "falling" | "stable";
@@ -62,6 +63,7 @@ export class FatigueEngine {
 
   private history: LevelEvent[] = [];
   private motionSamples: { levels: number; moves: number }[] = [];
+  private filter = new AlphaBetaFilter();
 
   private levelChanges = 0;
   private maxLevel = 0;
@@ -153,6 +155,7 @@ export class FatigueEngine {
   setLevel(raw: number): void {
     this.settle();
     const lvl = Math.min(9, Math.max(0, Math.round(raw)));
+    this.filter.update(lvl, this.clock.now());
     if (!this.hasLevel) {
       this.curLevel = lvl;
       this.hasLevel = true;
@@ -204,6 +207,20 @@ export class FatigueEngine {
     this.settle();
     if (this.lastMoveMs === null) return "stationary";
     return this.clock.now() - this.lastMoveMs < this.getHistMs() ? "motion" : "stationary";
+  }
+
+  // Kierunek z filtra alfa-beta: łapie prawdziwą zmianę po 1 przejściu
+  // (zamiast czekać na wypełnienie okna) i mniej drga niż reguła
+  // pierwszy/ostatni. Dno i sufit skali stabilne jak w trend().
+  filteredTrend(): Trend {
+    this.settle();
+    if (!this.hasLevel) return "stable";
+    if (this.curLevel <= 0 || this.curLevel >= 9) return "stable";
+    const eps = 1 / 45_000; // wolniej niż 1 poziom na 45 s = stabilny
+    const rate = this.filter.ratePerMs();
+    if (rate > eps) return "rising";
+    if (rate < -eps) return "falling";
+    return "stable";
   }
 
   trend(): Trend {
@@ -316,5 +333,6 @@ export class FatigueEngine {
     this.sessionMs = 0;
     this.lastMoveMs = null;
     this.lastTickMs = this.clock.now();
+    this.filter.reset();
   }
 }

@@ -26,9 +26,11 @@ test("chip: renderuje licznik i slowna predykcje", () => {
     prediction: RISE_MOTION, warningLevel: 6, hideChipAtRest: true,
   });
   const val = view.element.querySelector(".chip__val");
+  assert.equal(val?.textContent, "(7/9)");
+  const pred = view.element.querySelector(".arkbieg-chip__pred");
   assert.equal(
-    val?.textContent,
-    "(7/9) · za ~20 lokacji ~70 s: całkowicie wycieńczony",
+    pred?.textContent,
+    " · za ~20 lokacji ~70 s: całkowicie wycieńczony",
   );
 });
 
@@ -174,9 +176,11 @@ test("chip: tempo biezace miedzy licznikiem a prognoza, bez opisu", () => {
     paceSeconds: 1.8,
   });
   const val = view.element.querySelector(".chip__val");
+  assert.equal(val?.textContent, "(7/9) · 1,8 s/krok");
+  const pred = view.element.querySelector(".arkbieg-chip__pred");
   assert.equal(
-    val?.textContent,
-    "(7/9) · 1,8 s/krok · za ~20 lokacji ~70 s: całkowicie wycieńczony",
+    pred?.textContent,
+    " · za ~20 lokacji ~70 s: całkowicie wycieńczony",
   );
 });
 
@@ -188,9 +192,11 @@ test("chip: brak tempa - segment pominiety", () => {
     paceSeconds: null,
   });
   const val = view.element.querySelector(".chip__val");
+  assert.equal(val?.textContent, "(7/9)");
+  const pred = view.element.querySelector(".arkbieg-chip__pred");
   assert.equal(
-    val?.textContent,
-    "(7/9) · za ~20 lokacji ~70 s: całkowicie wycieńczony",
+    pred?.textContent,
+    " · za ~20 lokacji ~70 s: całkowicie wycieńczony",
   );
 });
 
@@ -199,4 +205,24 @@ test("tempo: format z przecinkiem, jedno miejsce po przecinku", () => {
   assert.equal(formatPaceSeconds(12.44), "12,4 s/krok");
   assert.equal(formatPaceSeconds(3.06), "3,1 s/krok");
   assert.equal(formatPaceSeconds(9.94), "9,9 s/krok");
+});
+
+test("chip: strzalka w gore czerwona, w dol zielona, kropka neutralna", () => {
+  const c = new ChipView(() => {});
+  c.update({ level: 5, trend: "rising", mode: "motion", prediction: { kind: "none" }, warningLevel: 7, hideChipAtRest: false });
+  const dir = c.element.querySelector(".arkbieg-chip__dir") as HTMLElement;
+  assert.equal(dir.style.color, "var(--popup-danger-light)");
+  c.update({ level: 5, trend: "falling", mode: "stationary", prediction: { kind: "none" }, warningLevel: 7, hideChipAtRest: false });
+  assert.equal(dir.style.color, "var(--popup-success-light)");
+  c.update({ level: 5, trend: "stable", mode: "stationary", prediction: { kind: "none" }, warningLevel: 7, hideChipAtRest: false });
+  assert.equal(dir.style.color, "var(--popup-text)");
+});
+
+test("chip: tekst predykcji regeneracji zielony, wyczerpania czerwony", () => {
+  const c = new ChipView(() => {});
+  c.update({ level: 7, trend: "falling", mode: "stationary", prediction: { kind: "recovery", secToFull: 30_000 }, warningLevel: 7, hideChipAtRest: false });
+  const pred = c.element.querySelector(".arkbieg-chip__pred") as HTMLElement;
+  assert.equal(pred.style.color, "var(--popup-success-light)");
+  c.update({ level: 3, trend: "rising", mode: "motion", prediction: { kind: "rise-motion", locToBlock: 5, secToBlock: 30_000 }, warningLevel: 7, hideChipAtRest: false });
+  assert.equal(pred.style.color, "var(--popup-danger-light)");
 });

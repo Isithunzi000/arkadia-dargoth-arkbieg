@@ -81,7 +81,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
   // starsze wersje klienta moga zwracac undefined zamiast handle
   const chipTip = (api.ui.setTooltip(footerHandle?.element ?? chip.element, buildTooltip({
     level: engine.level,
-    trend: engine.trend(),
+    trend: engine.filteredTrend(),
     prediction: computePrediction(),
   })) ?? null) as {
     update(card: unknown): void;
@@ -127,7 +127,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     // nowy odczyt GMCP albo zmiana współczynnika zakotwicza od nowa
     return livePredict.update({
       level: engine.level,
-      trend: engine.trend(),
+      trend: engine.filteredTrend(),
       mode: engine.workMode(),
       levelsPerLoc: engine.motionLevelsPerLocation(),
       secPerLoc: tracker.secondsPerLocation() ?? savedPace?.medianSeconds ?? null,
@@ -168,7 +168,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     const prediction = computePrediction();
     chip.update({
       level: engine.level,
-      trend: engine.trend(),
+      trend: engine.filteredTrend(),
       mode: engine.workMode(),
       prediction,
       warningLevel: settings.warningLevel,
@@ -183,7 +183,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     widget.update(
       {
         level: engine.level,
-        trend: engine.trend(),
+        trend: engine.filteredTrend(),
         prediction,
         history,
         paceSeconds: tracker.currentSeconds(),
@@ -197,7 +197,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     chipTip?.update?.(
       buildTooltip({
         level: engine.level,
-        trend: engine.trend(),
+        trend: engine.filteredTrend(),
         prediction,
       }),
     );

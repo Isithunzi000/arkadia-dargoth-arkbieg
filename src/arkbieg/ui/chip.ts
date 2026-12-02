@@ -1,4 +1,4 @@
-import { chipText, chipTone, directionMark, type ChipTone } from "./format.js";
+import { chipText, chipTone, directionMark, predictionText, trendColor, predictionColor, type ChipTone } from "./format.js";
 import type { Trend, WorkMode } from "../core/engine.js";
 import type { Prediction } from "../core/prediction.js";
 
@@ -28,6 +28,7 @@ export class ChipView {
   private readonly fill: HTMLSpanElement;
   private readonly val: HTMLSpanElement;
   private readonly dir: HTMLSpanElement;
+  private readonly pred: HTMLSpanElement;
   private lastTone: ChipTone = "ok";
 
   constructor(onOpen: () => void) {
@@ -64,6 +65,11 @@ export class ChipView {
     this.val.className = "chip__val";
     this.val.style.color = "var(--popup-text)";
     text.appendChild(this.val);
+    // predykcja jako osobny segment — kolor niesie kierunek (zielony/
+    // czerwony ze zmiennych motywu), licznik i tempo zostają neutralne
+    this.pred = document.createElement("span");
+    this.pred.className = "arkbieg-chip__pred";
+    text.appendChild(this.pred);
 
     this.element.appendChild(ico);
     this.element.appendChild(this.dir);
@@ -87,16 +93,22 @@ export class ChipView {
       this.element.style.display = "none";
       this.val.textContent = "";
       this.dir.textContent = "";
+      this.pred.textContent = "";
       return;
     }
     this.element.style.display = "";
 
     this.dir.textContent = directionMark(state.trend);
+    this.dir.style.color = trendColor(state.trend);
+    // licznik + tempo neutralne; predykcja w osobnym kolorowanym segmencie
     this.val.textContent = chipText({
       level: state.level,
-      prediction: state.prediction,
+      prediction: { kind: "none" },
       paceSeconds: state.paceSeconds ?? null,
     });
+    const tail = predictionText(state.prediction);
+    this.pred.textContent = tail ? ` · ${tail}` : "";
+    this.pred.style.color = predictionColor(state.prediction);
 
     const pct = Math.round((Math.min(9, Math.max(0, state.level)) / 9) * 100);
     this.fill.style.width = `${pct}%`;

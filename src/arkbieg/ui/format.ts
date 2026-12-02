@@ -22,6 +22,23 @@ export function directionMark(trend: Trend): string {
   return "•";
 }
 
+// Kolor kierunku i predykcji ze zmiennych motywu klienta — każdy motyw
+// Dargotha definiuje te zmienne, więc kontrast zachowany we wszystkich.
+// Kształt (strzałka/kropka) niesie ten sam kierunek, kolor to redundancja.
+export function trendColor(trend: Trend): string {
+  if (trend === "rising") return "var(--popup-danger-light)";
+  if (trend === "falling") return "var(--popup-success-light)";
+  return "var(--popup-text)";
+}
+
+export function predictionColor(prediction: Prediction): string {
+  if (prediction.kind === "rise-motion" || prediction.kind === "rise-stationary") {
+    return "var(--popup-danger-light)";
+  }
+  if (prediction.kind === "recovery") return "var(--popup-success-light)";
+  return "var(--popup-text)";
+}
+
 // "~40 s", "~2 min", "~15 min" — pesymistycznie w górę, z tyldą.
 export function formatDuration(ms: number): string {
   const sec = Math.ceil(ms / 1000);

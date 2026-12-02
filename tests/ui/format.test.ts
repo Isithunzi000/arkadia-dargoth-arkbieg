@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   levelLabel,
+  trendColor,
+  predictionColor,
   trendArrow,
   directionMark,
   formatDuration,
@@ -140,4 +142,26 @@ test("ton: wylaczona kontekstowa widocznosc - poziom 0 widoczny tez w bezruchu",
     chipTone({ level: 0, trend: "stable", mode: "stationary", warningLevel: 6, hideChipAtRest: false }),
     "ok",
   );
+});
+
+test("kolory: kierunek rosnie czerwony, spada zielony, stabilny neutralny", () => {
+  assert.equal(trendColor("rising"), "var(--popup-danger-light)");
+  assert.equal(trendColor("falling"), "var(--popup-success-light)");
+  assert.equal(trendColor("stable"), "var(--popup-text)");
+});
+
+test("kolory: predykcja wzrostu czerwona, regeneracji zielona", () => {
+  assert.equal(
+    predictionColor({ kind: "rise-motion", locToBlock: 5, secToBlock: 30_000 }),
+    "var(--popup-danger-light)",
+  );
+  assert.equal(
+    predictionColor({ kind: "rise-stationary", secToBlock: 30_000 }),
+    "var(--popup-danger-light)",
+  );
+  assert.equal(
+    predictionColor({ kind: "recovery", secToFull: 30_000 }),
+    "var(--popup-success-light)",
+  );
+  assert.equal(predictionColor({ kind: "none" }), "var(--popup-text)");
 });

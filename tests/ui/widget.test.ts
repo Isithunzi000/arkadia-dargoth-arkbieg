@@ -44,6 +44,7 @@ test("pasek: brak punktow - wszystkie segmenty puste", () => {
 });
 
 const RISE_MOTION: Prediction = { kind: "rise-motion", locToBlock: 20, secToBlock: 70_000 };
+const RECOVERY_PRED: Prediction = { kind: "recovery", secToFull: 40_000 };
 
 test("widzet: bez historii pokazuje kierunek, stan i pusty tor", () => {
   const w = new WidgetView();
@@ -151,4 +152,28 @@ test("widzet: stopka tempa w kolorze i rozmiarze naglowka", () => {
   const foot = w.element.querySelector(".arkbieg-widget__foot") as HTMLElement;
   assert.equal(foot.style.color, "var(--popup-text)");
   assert.equal(foot.style.fontSize, "12px");
+});
+
+test("widzet: strzalka i predykcja kolorowane, tempo neutralne", () => {
+  const w = new WidgetView();
+  w.update(
+    { level: 7, trend: "falling", prediction: RECOVERY_PRED, history: [], paceSeconds: 1.8 },
+    NOW,
+  );
+  const dir = w.element.querySelector(".arkbieg-widget__dir") as HTMLElement;
+  const pred = w.element.querySelector(".arkbieg-widget__pred") as HTMLElement;
+  assert.equal(dir.style.color, "var(--popup-success-light)");
+  assert.equal(pred.style.color, "var(--popup-success-light)");
+  const foot = w.element.querySelector(".arkbieg-widget__foot") as HTMLElement;
+  assert.equal(foot.style.color, "var(--popup-text)");
+});
+
+test("widzet: predykcja wzrostu czerwona", () => {
+  const w = new WidgetView();
+  w.update(
+    { level: 3, trend: "rising", prediction: RISE_MOTION, history: [], paceSeconds: 1.8 },
+    NOW,
+  );
+  const pred = w.element.querySelector(".arkbieg-widget__pred") as HTMLElement;
+  assert.equal(pred.style.color, "var(--popup-danger-light)");
 });

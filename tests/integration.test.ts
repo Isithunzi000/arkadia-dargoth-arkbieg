@@ -175,7 +175,7 @@ async function setup(startMs = 0, opts: { legacyTooltip?: boolean } = {}) {
 test("integracja: metadane pluginu", async () => {
   const { info } = await setup();
   assert.equal(info.name, "ArkBieg");
-  assert.equal(info.version, "1.0.12");
+  assert.equal(info.version, "1.0.13");
 });
 
 test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
@@ -201,7 +201,8 @@ test("integracja: pelny scenariusz sesji - ruch, tempo, wzrost, blokada", async 
   (api as any).events.emit("gmcp.char.state", { fatigue: 5 });
   const val = footer.element?.querySelector(".chip__val");
   assert.ok(val?.textContent?.startsWith("(5/9)"));
-  assert.ok(val?.textContent?.includes("za ~")); // slowna predykcja
+  const predChip = footer.element?.querySelector(".arkbieg-chip__pred");
+  assert.ok(predChip?.textContent?.includes("za ~")); // slowna predykcja
   // zablokowany ruch: proba bez zmiany lokacji
   (api as any).events.emit("mapMove", {});
   (api as any).events.emit("gmcp.room.info", room(3)); // ta sama lokacja
