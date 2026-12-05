@@ -38,7 +38,9 @@ test("okno: wiersze ustawien z etykietami i zakresami", () => {
   );
   assert.ok(labels.includes("Ostrzegaj od poziomu"));
   assert.ok(labels.includes("Pomiar zmian w bezruchu"));
-  assert.ok(labels.includes("Ukrywaj wskaźnik w pełni wypoczęty"));
+  assert.ok(labels.includes("Ukrywaj wskaźnik przy 0/9"));
+  assert.ok(labels.includes("Okrąg zasięgu na mapie"));
+  assert.ok(labels.includes("Serduszko na mapie"));
   // zero śladów po ustawieniach wycofanych do stałych wewnętrznych
   assert.equal(labels.includes("Jak długo liczyć ruch po zatrzymaniu"), false);
   assert.equal(labels.includes("Jak długo uśredniać odczyt regeneracji"), false);
@@ -63,7 +65,7 @@ test("okno: uklad wierszy - etykieta nad kontrolkami, bez rozciagania", () => {
     assert.ok(controls.textContent?.includes("dozwolone"));
   }
   const checkRows = win.element.querySelectorAll(".arkbieg-row--check");
-  assert.equal(checkRows.length, 1);
+  assert.equal(checkRows.length, 3);
   for (const r of Array.from(checkRows)) {
     const row = r as HTMLElement;
     assert.equal(row.style.flexDirection, "row");
@@ -121,10 +123,47 @@ test("okno: zaciskanie krokow do zakresow", () => {
 test("okno: checkbox zmienia ustawienie", () => {
   const { win, changed } = setup();
   const checks = win.element.querySelectorAll(".arkbieg-check input");
-  assert.equal(checks.length, 1); // tylko ukrywanie wskaznika przy odpoczynku
+  assert.equal(checks.length, 3); // ukrywanie wskaznika + zasieg + serce
   (checks[0] as HTMLInputElement).click(); // hideChipAtRest false
   const s = changed[0] as { hideChipAtRest: boolean };
   assert.equal(s.hideChipAtRest, false);
+});
+
+test("okno: checkbox zasiegu na mapie wlacza i wylacza rysowanie", () => {
+  const { win, changed } = setup();
+  const checks = win.element.querySelectorAll(".arkbieg-check input");
+  assert.equal((checks[1] as HTMLInputElement).checked, true); // domyslnie wlaczony
+  (checks[1] as HTMLInputElement).click();
+  const s = changed[0] as { showMapRange: boolean; hideChipAtRest: boolean };
+  assert.equal(s.showMapRange, false);
+  assert.equal(s.hideChipAtRest, DEFAULT_SETTINGS.hideChipAtRest); // bez ubocznych zmian
+});
+
+test("okno: opisy checkboxow mapy sa proste i zgodne z zasadami kolorow", () => {
+  const { win, tooltips } = setup();
+  const checks = win.element.querySelectorAll(".arkbieg-check input");
+  assert.equal(checks.length, 3);
+  const cards = tooltips.map((t) => t.card) as {
+    rows: { label: string; content: string }[];
+  }[];
+  const text = cards.map((c) => c.rows.map((r) => r.content).join("\n")).join("\n");
+  // opis serduszka: kierunek prowadzi kolor, bez zargonu
+  assert.ok(text.includes("Czerwone — gdy zmęczenie rośnie albo masz 9/9."));
+  assert.ok(text.includes("Zielone — gdy zmęczenie spada."));
+  // opis okregu: liczony od zmierzonego tempa, bez obietnicy wypelnienia
+  assert.ok(text.includes("liczone od zmierzonego tempa"));
+  assert.ok(!text.includes("półprzezroczysty"));
+});
+
+test("okno: checkbox serca na mapie wlacza i wylacza rysowanie", () => {
+  const { win, changed } = setup();
+  const checks = win.element.querySelectorAll(".arkbieg-check input");
+  assert.equal(checks.length, 3);
+  assert.equal((checks[2] as HTMLInputElement).checked, true); // domyslnie wlaczony
+  (checks[2] as HTMLInputElement).click();
+  const s = changed[0] as { showMapMarker: boolean; showMapRange: boolean };
+  assert.equal(s.showMapMarker, false);
+  assert.equal(s.showMapRange, DEFAULT_SETTINGS.showMapRange); // bez ubocznych zmian
 });
 
 test("okno: przywroc domyslne", () => {

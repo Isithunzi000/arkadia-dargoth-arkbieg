@@ -10,12 +10,18 @@ export interface ArkBiegSettings {
   restMs: AveragingWindow;
   /** ukryj chip na poziomie 0 (w pełni wypoczęty) */
   hideChipAtRest: boolean;
+  /** rysuj na mapie półprzezroczysty okrąg zasięgu do pełnego wyczerpania */
+  showMapRange: boolean;
+  /** rysuj na mapie serce: czerwone przy pełnym wyczerpaniu, zielone w regeneracji */
+  showMapMarker: boolean;
 }
 
 export const DEFAULT_SETTINGS: ArkBiegSettings = {
   warningLevel: 6,
   restMs: "auto",
   hideChipAtRest: true,
+  showMapRange: true,
+  showMapMarker: true,
 };
 
 export const RANGES = {
@@ -49,5 +55,7 @@ export function clampSettings(raw: unknown): ArkBiegSettings {
     warningLevel: clampInt(r.warningLevel, DEFAULT_SETTINGS.warningLevel, RANGES.warningLevel.min, RANGES.warningLevel.max),
     restMs: clampWindow(r.restMs, RANGES.restMs.min, RANGES.restMs.max),
     hideChipAtRest: clampBool(r.hideChipAtRest, DEFAULT_SETTINGS.hideChipAtRest),
+    showMapRange: clampBool(r.showMapRange, DEFAULT_SETTINGS.showMapRange),
+    showMapMarker: clampBool(r.showMapMarker, DEFAULT_SETTINGS.showMapMarker),
   };
 }

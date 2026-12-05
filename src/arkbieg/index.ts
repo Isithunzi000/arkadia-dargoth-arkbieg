@@ -21,6 +21,8 @@ import { ChipView } from "./ui/chip.js";
 import { buildTooltip } from "./ui/tooltip.js";
 import { ArkBiegWindow, type SetTooltipFn } from "./ui/window.js";
 import { WidgetView, type HistoryPoint } from "./ui/widget.js";
+import { createMapRangeOverlay } from "./ui/maprange.js";
+import { createMapMarkerOverlay } from "./ui/mapmarker.js";
 
 /**
  * Stały identyfikator pluginu — dane i okna zapisywane pod nim,
@@ -118,6 +120,30 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
 
   let popupHandle: { open(): Promise<void>; close(): void } | null = null;
 
+  // Zasięg na mapie: overlay rejestrowany raz; render bierze ostatnią
+  // predykcję z refresh() (świeżoną co sekundę), żeby żywa prognoza
+  // nie była ponownie zakotwiczana przez każde przerysowanie mapy.
+  // Starsze klienty bez api.map: plugin działa dalej, bez rysowania.
+  let lastPrediction: Prediction | null = null;
+  const mapRange =
+    api.map && typeof api.map.addOverlay === "function"
+      ? createMapRangeOverlay(api.map, () => ({
+          enabled: settings.showMapRange,
+          prediction: lastPrediction ?? { kind: "none" },
+        }))
+      : null;
+  // Serce na mapie: ten sam wzorzec co zasięg — overlay rejestrowany raz,
+  // render z ostatniej predykcji i poziomu; mruganie prowadzi własny timer
+  // adaptera (przerysowuje tylko gdy serce jest aktywne).
+  const mapMarker =
+    api.map && typeof api.map.addOverlay === "function"
+      ? createMapMarkerOverlay(api.map, () => ({
+          enabled: settings.showMapMarker,
+          level: engine.level,
+          prediction: lastPrediction ?? { kind: "none" },
+        }))
+      : null;
+
   // Tryb widoczny w UI z detektora postoju (<= 2.5 s od ostatniego
   // kroku), nie z histerezy ruchu; bez próbek ruchu = bezruch (świeża
   // sesja). Jedna definicja postoju dla kierunku, predykcji i chipu.
@@ -159,6 +185,7 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
   function refresh(): void {
     if (destroyed) return;
     const prediction = computePrediction();
+    lastPrediction = prediction;
     chip.update({
       level: engine.level,
       trend: engine.filteredTrend(),
@@ -195,6 +222,10 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
         prediction,
       }),
     );
+    // mapa na końcu: overlay jest czysto wizualny i nie może zablokować
+    // odświeżania pozostałych powierzchni
+    mapRange?.invalidate();
+    mapMarker?.invalidate();
   }
 
   // --- adaptery ---
@@ -279,6 +310,8 @@ export async function init(api: PluginApi, deps: InitDeps = {}): Promise<PluginI
     widgetHandle?.element?.removeEventListener("click", openWindow);
     widgetHandle.remove();
     footerHandle.remove();
+    mapRange?.dispose();
+    mapMarker?.dispose();
     maybeSavePace(true);
     popupHandle?.close();
     cleanup = null;

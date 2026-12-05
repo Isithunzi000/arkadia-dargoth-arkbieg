@@ -58,12 +58,24 @@ const STEP_ROWS: StepRowDef[] = [
   },
 ];
 
-const CHECK_ROWS: { key: "hideChipAtRest"; label: string; tooltip: string }[] = [
+const CHECK_ROWS: { key: "hideChipAtRest" | "showMapRange" | "showMapMarker"; label: string; tooltip: string }[] = [
   {
     key: "hideChipAtRest",
-    label: "Ukrywaj wskaźnik w pełni wypoczęty",
+    label: "Ukrywaj wskaźnik przy 0/9",
     tooltip:
-      "Gdy zmęczenie wynosi 0/9 i stoisz w miejscu, wskaźnik w stopce znika, żeby nie zasłaniać innych elementów. Przy każdym poziomie powyżej zera wskaźnik jest zawsze widoczny.",
+      "Gdy zmęczenie wynosi 0/9 i stoisz w miejscu, wskaźnik w stopce znika. Przy każdym poziomie powyżej zera jest zawsze widoczny.",
+  },
+  {
+    key: "showMapRange",
+    label: "Okrąg zasięgu na mapie",
+    tooltip:
+      "Gdy w biegu zmęczenie rośnie, na mapie rysuje się czerwony okrąg. Pokazuje, jak daleko od pełnego wyczerpania (9/9) jesteś, liczone od zmierzonego tempa. Gdy stoisz albo zmęczenie spada, okrąg znika.",
+  },
+  {
+    key: "showMapMarker",
+    label: "Serduszko na mapie",
+    tooltip:
+      "Na twojej pozycji miga serduszko wielkości pokoju. Czerwone — gdy zmęczenie rośnie albo masz 9/9. Zielone — gdy zmęczenie spada. Gdy nic się nie dzieje, serduszko znika.",
   },
 ];
 

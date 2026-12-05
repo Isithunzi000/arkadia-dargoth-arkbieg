@@ -29,6 +29,12 @@ function createMockApi(opts: { legacyTooltip?: boolean } = {}) {
     remove: () => { widget.element = null; },
   };
   const tooltips: { element: Element; card: unknown }[] = [];
+  const overlays: {
+    id: string;
+    render: (state: unknown) => unknown;
+    invalidations: number;
+    removed: boolean;
+  }[] = [];
   const popup: { id?: string; cfg?: Record<string, unknown>; opened: number; closed: number; open: () => Promise<void>; close: () => void } = {
     opened: 0, closed: 0,
     open: async () => { popup.opened++; },
@@ -118,6 +124,20 @@ function createMockApi(opts: { legacyTooltip?: boolean } = {}) {
     gmcp: {
       get: () => ({ char: { state: { fatigue: 3 } } }),
     },
+    map: {
+      addOverlay: (id: string, cfg: { render: (state: unknown) => unknown }) => {
+        const overlay = { id, render: cfg.render, invalidations: 0, removed: false };
+        overlays.push(overlay);
+        return {
+          invalidate: () => {
+            overlay.invalidations++;
+          },
+          remove: () => {
+            overlay.removed = true;
+          },
+        };
+      },
+    },
     ui: {
       registerFooterComponent: (_id: string, content: Node) => {
         // element uchwytu = własne opakowanie klienta, NIE przekazana treść
@@ -162,7 +182,7 @@ function createMockApi(opts: { legacyTooltip?: boolean } = {}) {
     aliases: { fire(text: string): void; count(): number };
     character: { change(name: string | null): void };
     storage: { character: { keys(): string[] } };
-  }, footer, widget, tooltips, popup, menuEntries };
+  }, footer, widget, tooltips, popup, menuEntries, overlays };
 }
 
 async function setup(startMs = 0, opts: { legacyTooltip?: boolean } = {}) {
@@ -175,7 +195,7 @@ async function setup(startMs = 0, opts: { legacyTooltip?: boolean } = {}) {
 test("integracja: metadane pluginu", async () => {
   const { info } = await setup();
   assert.equal(info.name, "ArkBieg");
-  assert.equal(info.version, "1.0.22");
+  assert.equal(info.version, "1.0.23");
 });
 
 test("integracja: poczatkowy poziom ze snapshotu GMCP", async () => {
@@ -253,6 +273,43 @@ test("integracja: destroy zdejmuje nasluchy, triggery i aliasy", async () => {
   assert.equal((api as any).events.listenerCount("gmcp.room.info"), 0);
   assert.equal((api as any).triggers.count(), 0);
   assert.equal((api as any).aliases.count(), 0);
+});
+
+test("integracja: zasieg na mapie - overlay rejestrowany, rysowany w ruchu, usuwany przy destroy", async () => {
+  const { api, clock, overlays } = await setup();
+  assert.equal(overlays.length, 2);
+  assert.equal(overlays[0].id, "arkbieg-range");
+  assert.equal(overlays[1].id, "arkbieg-marker");
+  // bez ruchu: brak rysowania (render zwraca undefined = pusty overlay)
+  const mapState = {
+    currentRoomId: 42,
+    areaId: 10,
+    z: 0,
+    getRoom: () => ({ x: 5, y: 7, area: 10, z: 0 }),
+  };
+  assert.equal(overlays[0].render(mapState), undefined);
+  // scenariusz: ruch 1 poziom / 7 krokow, poziom 5 i dalej
+  const step = () => {
+    (api as any).events.emit("mapMove", {});
+    clock.advance(700);
+  };
+  for (let i = 1; i <= 7; i++) step();
+  (api as any).events.emit("gmcp.char.state", { fatigue: 4 });
+  for (let i = 8; i <= 14; i++) step();
+  (api as any).events.emit("gmcp.char.state", { fatigue: 5 });
+  const shape = overlays[0].render(mapState) as {
+    type: string;
+    cx: number;
+    cy: number;
+    radius: number;
+  };
+  assert.equal(shape.type, "circle");
+  assert.equal(shape.cx, 5);
+  assert.equal(shape.cy, 7);
+  assert.equal(shape.radius, 20); // (9-5)/(1/7) = 28 lokacji, zacisniete do limitu 20
+  assert.ok(overlays[0].invalidations > 0); // kazdy tick odswieza mape
+  destroy();
+  assert.equal(overlays[0].removed, true);
 });
 
 test("integracja: brak wysylki komend do gry - atrap nie ma command", async () => {

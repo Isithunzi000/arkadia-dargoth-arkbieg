@@ -10,6 +10,8 @@ test("domyslne: wartosci wg dokumentacji badan", () => {
   assert.equal(DEFAULT_SETTINGS.warningLevel, 6);
   assert.equal(DEFAULT_SETTINGS.restMs, "auto");
   assert.equal(DEFAULT_SETTINGS.hideChipAtRest, true);
+  assert.equal(DEFAULT_SETTINGS.showMapRange, true);
+  assert.equal(DEFAULT_SETTINGS.showMapMarker, true);
 });
 
 test("domyslne: zakresy zgodne z ustaleniami", () => {
@@ -50,6 +52,20 @@ test("clamp: checkbox - tylko boolean przechodzi", () => {
   assert.equal(s.hideChipAtRest, DEFAULT_SETTINGS.hideChipAtRest);
   const s2 = clampSettings({ hideChipAtRest: false });
   assert.equal(s2.hideChipAtRest, false);
+});
+
+test("clamp: showMapRange - tylko boolean przechodzi", () => {
+  const s = clampSettings({ showMapRange: "tak" });
+  assert.equal(s.showMapRange, DEFAULT_SETTINGS.showMapRange);
+  const s2 = clampSettings({ showMapRange: false });
+  assert.equal(s2.showMapRange, false);
+});
+
+test("clamp: showMapMarker - tylko boolean przechodzi", () => {
+  const s = clampSettings({ showMapMarker: "tak" });
+  assert.equal(s.showMapMarker, DEFAULT_SETTINGS.showMapMarker);
+  const s2 = clampSettings({ showMapMarker: false });
+  assert.equal(s2.showMapMarker, false);
 });
 
 test("clamp: pusty obiekt daje komplet domyslny", () => {
