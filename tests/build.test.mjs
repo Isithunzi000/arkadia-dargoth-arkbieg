@@ -45,7 +45,7 @@ test('verCmp: porownanie semantyczne, nie alfabetyczne', () => {
   assert.ok(verCmp([1, 0, 23], [1, 0, 9]) < 0, '1.0.23 nowsze niz 1.0.9');
   assert.ok(verCmp([1, 0, 9], [1, 0, 23]) > 0);
   assert.equal(verCmp([1, 0, 23], [1, 0, 23]), 0);
-  assert.ok(verCmp([1, 0, 23], [1, 0, 21, 0]) === 0, 'dopelnienie zerami');
+  assert.ok(verCmp([1, 0, 23], [1, 0, 23, 0]) === 0, 'dopelnienie zerami');
 });
 
 test('pickLatestByPlugin: wybiera najnowszy semantycznie per plugin', () => {
