@@ -16,7 +16,7 @@ import buildjs from '../scripts/build.js';
 const REPO = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SCRIPT = path.join(REPO, 'scripts', 'build.js');
 const FIXTURE_BAD = path.join(REPO, 'tests', 'fixtures', 'arkbieg_1_0_98.zip');
-const REAL_LATEST = path.join(REPO, 'releases', 'arkbieg_1_0_21.zip');
+const REAL_LATEST = path.join(REPO, 'releases', 'arkbieg_1_0_23.zip');
 
 const { splitZip, verCmp, pickLatestByPlugin } = buildjs;
 
@@ -33,7 +33,7 @@ function runBuild(dirs) {
 }
 
 test('splitZip: parsuje poprawna nazwe zipa', () => {
-  assert.deepEqual(splitZip('arkbieg_1_0_21.zip'), { name: 'arkbieg', ver: [1, 0, 21] });
+  assert.deepEqual(splitZip('arkbieg_1_0_23.zip'), { name: 'arkbieg', ver: [1, 0, 21] });
 });
 
 test('splitZip: odrzuca nazwe bez numeru wersji', () => {
@@ -42,7 +42,7 @@ test('splitZip: odrzuca nazwe bez numeru wersji', () => {
 });
 
 test('verCmp: porownanie semantyczne, nie alfabetyczne', () => {
-  assert.ok(verCmp([1, 0, 21], [1, 0, 9]) < 0, '1.0.21 nowsze niz 1.0.9');
+  assert.ok(verCmp([1, 0, 21], [1, 0, 9]) < 0, '1.0.23 nowsze niz 1.0.9');
   assert.ok(verCmp([1, 0, 9], [1, 0, 21]) > 0);
   assert.equal(verCmp([1, 0, 21], [1, 0, 21]), 0);
   assert.ok(verCmp([1, 0, 21], [1, 0, 21, 0]) === 0, 'dopelnienie zerami');
@@ -51,12 +51,12 @@ test('verCmp: porownanie semantyczne, nie alfabetyczne', () => {
 test('pickLatestByPlugin: wybiera najnowszy semantycznie per plugin', () => {
   const picked = pickLatestByPlugin([
     'arkbieg_1_0_9.zip',
-    'arkbieg_1_0_21.zip',
+    'arkbieg_1_0_23.zip',
     'arkbieg_1_0_10.zip',
     'inny_2_0_0.zip',
     'zepsuty.zip',
   ]);
-  assert.equal(picked.get('arkbieg'), 'arkbieg_1_0_21.zip');
+  assert.equal(picked.get('arkbieg'), 'arkbieg_1_0_23.zip');
   assert.equal(picked.get('inny'), 'inny_2_0_0.zip');
   assert.equal(picked.size, 2, 'nieparsowalne nazwy pomija');
 });
@@ -80,20 +80,20 @@ test('build: niespojnosc wersji w zipie przerywa build', () => {
 });
 
 test('build: prawdziwy zip buduje dist z bundlem i index.json', (t) => {
-  if (!fs.existsSync(REAL_LATEST)) return t.skip('brak releases/arkbieg_1_0_21.zip w kopii');
+  if (!fs.existsSync(REAL_LATEST)) return t.skip('brak releases/arkbieg_1_0_23.zip w kopii');
   const releases = tmpDir();
   const dist = tmpDir();
-  fs.copyFileSync(REAL_LATEST, path.join(releases, 'arkbieg_1_0_21.zip'));
+  fs.copyFileSync(REAL_LATEST, path.join(releases, 'arkbieg_1_0_23.zip'));
   const res = runBuild({ releases, dist, tmp: tmpDir() });
   assert.equal(res.status, 0, `oczekiwany kod 0, otrzymano ${res.status}: ${res.stderr}`);
 
   const bundle = fs.readFileSync(path.join(dist, 'arkbieg.js'), 'utf8');
-  assert.match(bundle, /1\.0\.21/, 'bundle zawiera wersje 1.0.21');
+  assert.match(bundle, /1\.0\.21/, 'bundle zawiera wersje 1.0.23');
 
   const index = JSON.parse(fs.readFileSync(path.join(dist, 'index.json'), 'utf8'));
   assert.equal(index.plugins.length, 1);
   assert.equal(index.plugins[0].name, 'arkbieg');
-  assert.equal(index.plugins[0].zip, 'arkbieg_1_0_21.zip');
+  assert.equal(index.plugins[0].zip, 'arkbieg_1_0_23.zip');
   assert.equal(index.plugins[0].file, 'arkbieg.js');
   assert.ok(Number(index.plugins[0].kb) > 0, 'rozmiar bundla w KB');
   assert.ok(!isNaN(Date.parse(index.built)), 'pole built to data ISO');
