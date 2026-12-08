@@ -33,7 +33,7 @@ function runBuild(dirs) {
 }
 
 test('splitZip: parsuje poprawna nazwe zipa', () => {
-  assert.deepEqual(splitZip('arkbieg_1_0_23.zip'), { name: 'arkbieg', ver: [1, 0, 21] });
+  assert.deepEqual(splitZip('arkbieg_1_0_23.zip'), { name: 'arkbieg', ver: [1, 0, 23] });
 });
 
 test('splitZip: odrzuca nazwe bez numeru wersji', () => {
@@ -42,10 +42,10 @@ test('splitZip: odrzuca nazwe bez numeru wersji', () => {
 });
 
 test('verCmp: porownanie semantyczne, nie alfabetyczne', () => {
-  assert.ok(verCmp([1, 0, 21], [1, 0, 9]) < 0, '1.0.23 nowsze niz 1.0.9');
-  assert.ok(verCmp([1, 0, 9], [1, 0, 21]) > 0);
-  assert.equal(verCmp([1, 0, 21], [1, 0, 21]), 0);
-  assert.ok(verCmp([1, 0, 21], [1, 0, 21, 0]) === 0, 'dopelnienie zerami');
+  assert.ok(verCmp([1, 0, 23], [1, 0, 9]) < 0, '1.0.23 nowsze niz 1.0.9');
+  assert.ok(verCmp([1, 0, 9], [1, 0, 23]) > 0);
+  assert.equal(verCmp([1, 0, 23], [1, 0, 23]), 0);
+  assert.ok(verCmp([1, 0, 23], [1, 0, 21, 0]) === 0, 'dopelnienie zerami');
 });
 
 test('pickLatestByPlugin: wybiera najnowszy semantycznie per plugin', () => {
@@ -88,7 +88,7 @@ test('build: prawdziwy zip buduje dist z bundlem i index.json', (t) => {
   assert.equal(res.status, 0, `oczekiwany kod 0, otrzymano ${res.status}: ${res.stderr}`);
 
   const bundle = fs.readFileSync(path.join(dist, 'arkbieg.js'), 'utf8');
-  assert.match(bundle, /1\.0\.21/, 'bundle zawiera wersje 1.0.23');
+  assert.match(bundle, /1\.0\.23/, 'bundle zawiera wersje 1.0.23');
 
   const index = JSON.parse(fs.readFileSync(path.join(dist, 'index.json'), 'utf8'));
   assert.equal(index.plugins.length, 1);
