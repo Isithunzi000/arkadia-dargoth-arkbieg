@@ -7,6 +7,12 @@ Plugin jest wyłącznie doradczy — nie wysyła żadnych komend do gry.
 
 Alias w grze: `/arkbieg` (okno ustawień i statystyk).
 
+## Instalacja
+
+1. W kliencie Dargoth otwórz menu i kliknij **Wtyczki**
+2. Przejdź na kartę **Katalog**, znajdź **ArkBieg** i kliknij **Zainstaluj**
+3. Gotowe — aktualizacje przychodzą automatycznie z katalogu
+
 ## Funkcje
 
 - **Chip w stopce klienta** — ciągły wskaźnik: aktualny poziom, trend,
